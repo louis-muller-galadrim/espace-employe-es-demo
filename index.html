@@ -118,7 +118,7 @@ const at=(day,time)=>{const [h,mi]=time.split(':').map(Number);const d=pd(day);d
 
 const LEAVE={VACACIONES:'Congés payés',BAJA_MEDICA:'Arrêt maladie',PERMISO_RETRIBUIDO:'Congé rémunéré (permiso)',ASUNTOS_PROPIOS:'Convenance personnelle',OTRO:'Autre'};
 const STATUS={PENDING:'En attente',APPROVED:'Validée',REJECTED:'Refusée',CANCELLED:'Annulée'};
-const CAT={TRANSPORTE:'Transport',KILOMETRAJE:'Indemnités kilométriques',COMIDA:'Repas',ALOJAMIENTO:'Hébergement',MATERIAL:'Matériel',OTRO:'Autre'};
+const CAT={KILOMETRAJE:'Kilomètres (véhicule perso, déplacement)',PEAJE_PARKING:'Péages et parking (déplacement)',TRANSPORTE:'Transport en déplacement (train, avion, taxi)',COMIDA:'Repas en déplacement',ALOJAMIENTO:'Hôtel en déplacement',MATERIAL:'Achat pour l\'entreprise (facture Galadrim)',CLIENTE:'Repas ou cadeau client',OTRO:'Autre'};
 const DOC={NOMINA:'Fiche de paie',CONTRATO:'Contrat',CERTIFICADO_IRPF:'Certificat IRPF',MODELO_145:'Modelo 145',DNI:'DNI / NIE',RIB:'Justificatif bancaire',OTRO:'Autre'};
 const FIELD={ADDRESS:'Adresse postale',PHONE:'Téléphone',PERSONAL_EMAIL:'Email perso',IBAN:'IBAN'};
 const KM=26;
@@ -150,7 +150,7 @@ function seed(){
       {id:uid(),emp:'ana',type:'VACACIONES',start:`${YEAR}-08-03`,end:`${YEAR}-08-14`,comment:'Été',status:'APPROVED',reviewer:'pablo',reported:true},
     ],
     expenses:[
-      {id:uid(),emp:'ana',date:addDays(TODAY,-4),cat:'COMIDA',desc:'Déjeuner client Acme',cents:4230,receipt:'ticket-restaurant.jpg',status:'PENDING'},
+      {id:uid(),emp:'ana',date:addDays(TODAY,-4),cat:'CLIENTE',desc:'Déjeuner client Acme',cents:4230,receipt:'ticket-restaurant.jpg',status:'PENDING'},
       {id:uid(),emp:'lucia',date:addDays(TODAY,-9),cat:'KILOMETRAJE',desc:'Madrid – Toledo aller-retour (atelier client)',cents:142*KM,km:142,status:'APPROVED',reviewer:'pablo'},
       {id:uid(),emp:'pablo',date:addDays(TODAY,-2),cat:'TRANSPORTE',desc:'Taxi aéroport, retour de Paris',cents:3200,receipt:'taxi.pdf',status:'PENDING'},
     ],
@@ -162,14 +162,14 @@ function seed(){
   S.leaves.forEach(l=>l.days=workDays(l.start,l.end,S));
   return S;
 }
-function tgSeed(){return{links:{ana:101,lucia:102},map:{VACACIONES:'Vacaciones',BAJA_MEDICA:'Enfermedad común'},expMap:{COMIDA:'Dietas',KILOMETRAJE:'Kilometraje exento'},items:{},extra:[{w:102,tipo:'Enfermedad común',start:addDays(TODAY,-20),end:addDays(TODAY,-18)}],log:[],next:9001}}
+function tgSeed(){return{v2:1,links:{ana:101,lucia:102},map:{VACACIONES:'Vacaciones',BAJA_MEDICA:'Enfermedad común'},expMap:{KILOMETRAJE:'Kilometraje exento',PEAJE_PARKING:'Kilometraje exento',COMIDA:'Dietas',ALOJAMIENTO:'Dietas',TRANSPORTE:'Dietas'},items:{},extra:[{w:102,tipo:'Enfermedad común',start:addDays(TODAY,-20),end:addDays(TODAY,-18)}],log:[],next:9001}}
 // Fiches Tugesto fictives : ce que renverrait GET /trabajadores
 const TG_WORKERS=[{id:101,n:'GARCÍA, ANA'},{id:102,n:'MARTÍN, LUCÍA'},{id:103,n:'RUIZ, PABLO'}];
 const TG_TYPES=['Vacaciones','Enfermedad común','Accidente no laboral','Días de libre disposición','Permiso parental retribuido','Absentismo'];
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!S||!S.emps)S=seed();
-if(!S.tg)S.tg=tgSeed();if(!S.tg.expMap){S.tg.expMap=tgSeed().expMap;S.tg.items={}}if(!S.tg.extra)S.tg.extra=tgSeed().extra;
+if(!S.tg)S.tg=tgSeed();if(!S.tg.expMap){S.tg.expMap=tgSeed().expMap;S.tg.items={}}if(!S.tg.extra)S.tg.extra=tgSeed().extra;if(!S.tg.v2){S.tg.expMap=tgSeed().expMap;S.tg.v2=1}
 const tgLog=(line)=>{S.tg.log.unshift(tm(Date.now())+'  '+line);S.tg.log=S.tg.log.slice(0,12)};
 const TG_CONCEPTS=['Gasto','Dietas','Kilometraje exento','Plus transporte exento'];
 /* Envoi automatique d'une absence validée (ou retrait si annulée) : renvoie un texte pour le message. */
@@ -250,7 +250,7 @@ V.frais=()=>{const e=me();const list=S.expenses.filter(x=>x.emp===e.id).sort((a,
    <label class="f" style="flex:1 1 14em">Objet<input name="desc" required minlength="3"></label>
    ${km?`<p class="sub" style="flex-basis:100%;margin:0">Véhicule personnel : ${eur(KM)} par km (barème exonéré d'IRPF), sans justificatif.</p>`:'<label class="f">Justificatif (photo ou PDF)<input type="file" name="file" required accept="application/pdf,image/jpeg,image/png"></label>'}
    <button class="btn">Envoyer</button></form></section>
-  <section class="card"><h2>Mes notes de frais</h2>${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Objet</th><th class="num">Montant</th><th>Statut</th><th></th></tr></thead><tbody>${list.map(x=>`<tr><td>${dayLabel(x.date)}</td><td>${esc(x.desc)}<div class="sub">${CAT[x.cat]}${x.km?` · ${x.km} km × ${eur(KM)}`:''}${x.receipt?` · ${esc(x.receipt)}`:''}</div></td><td class="num">${eur(x.cents)}</td><td><span class="tag ${x.status}">${STATUS[x.status]}</span>${x.payroll?`<div class="sub">Remboursé sur la paie de ${x.payroll}</div>`:''}${x.note?`<div class="sub">${esc(S.emps[x.reviewer].first)} : ${esc(x.note)}</div>`:''}</td><td class="num">${x.status==='PENDING'?`<button class="btn link" data-a="cancelExp" data-id="${x.id}">Retirer</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Aucune note de frais.</p>'}</section>`};
+  <section class="card"><h2>Mes notes de frais</h2>${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Objet</th><th class="num">Montant</th><th>Statut</th><th></th></tr></thead><tbody>${list.map(x=>`<tr><td>${dayLabel(x.date)}</td><td>${esc(x.desc)}<div class="sub">${CAT[x.cat]}${x.km?` · ${x.km} km × ${eur(KM)}`:''}${x.receipt?` · ${esc(x.receipt)}`:''}</div></td><td class="num">${eur(x.cents)}</td><td><span class="tag ${x.status}">${STATUS[x.status]}</span>${x.payroll?`<div class="sub">Remboursé sur la paie de ${x.payroll}</div>`:x.transferred?`<div class="sub">Remboursé par virement le ${dayLabel(x.transferred)}</div>`:''}${x.note?`<div class="sub">${esc(S.emps[x.reviewer].first)} : ${esc(x.note)}</div>`:''}</td><td class="num">${x.status==='PENDING'?`<button class="btn link" data-a="cancelExp" data-id="${x.id}">Retirer</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Aucune note de frais.</p>'}</section>`};
 
 /* ---------- gestion ---------- */
 const reviewForm=(kind,id)=>`<form data-f="review" data-k="${kind}" data-id="${id}" class="row" style="align-items:center"><input name="n" placeholder="Motif (si refus)" style="width:12em"><button class="btn go" name="d" value="ok">Valider</button><button class="btn ghost" name="d" value="no">Refuser</button></form>`;
@@ -262,9 +262,10 @@ V.gAbs=()=>{const r=me();const sc=scope(r);const pend=S.leaves.filter(l=>l.statu
   <section class="card"><h2>Absences validées à venir</h2>${up.length?`<ul class="list">${up.map(l=>`<li><span>${esc(name(l.emp))} · ${LEAVE[l.type]} · ${range(l)}</span></li>`).join('')}</ul>`:'<p class="sub">Aucune absence prévue.</p>'}</section>
   ${r.role==='MANAGER'?`<section class="card"><h2>Jours fériés ${YEAR}</h2><p class="sub">Nationaux pré-remplis ; ajoute les fêtes régionales et locales du lieu de travail. Ils ne sont pas décomptés des congés.</p><ul class="list">${S.holidays.filter(h=>h.date.startsWith(YEAR)).sort((a,b)=>a.date.localeCompare(b.date)).map(h=>`<li><span>${dayLabel(h.date)} · ${esc(h.name)}</span><button class="btn link" data-a="delHol" data-d="${h.date}">Retirer</button></li>`).join('')}</ul><form data-f="hol" class="row mt"><input type="date" name="d" required><input name="n" required placeholder="Nom (ex. San Isidro)"><button class="btn">Ajouter</button></form></section>`:''}`};
 V.gFrais=()=>{const r=me();const sc=scope(r);const pend=S.expenses.filter(x=>x.status==='PENDING'&&sc.includes(x.emp));
-  const pay=S.expenses.filter(x=>x.status==='APPROVED'&&!x.payroll);const by={};pay.forEach(x=>(by[x.emp]??=[]).push(x));
+  const pay=S.expenses.filter(x=>x.status==='APPROVED'&&!x.payroll&&!x.transferred);const by={},xf={};pay.forEach(x=>((S.tg.expMap[x.cat]?by:xf)[x.emp]??=[]).push(x));
   return `<section class="card"><h1>Notes de frais à valider</h1>${pend.length?`<ul class="list">${pend.map(x=>`<li><div><b>${esc(name(x.emp))}</b> · ${eur(x.cents)}<div>${dayLabel(x.date)} · ${CAT[x.cat]} · ${esc(x.desc)}</div><div class="sub">${x.km?`${x.km} km × ${eur(KM)}`:`Justificatif : ${esc(x.receipt)}`}</div></div>${reviewForm('exp',x.id)}</li>`).join('')}</ul>`:'<p class="sub">Rien à valider.</p>'}</section>
-  ${r.role==='MANAGER'?`<section class="card"><h2>À rembourser sur la paie (à saisir dans Tugesto)</h2>${Object.keys(by).length?Object.entries(by).map(([id,l])=>`<div class="mt"><div class="between"><b>${esc(name(id))} · total ${eur(l.reduce((s,x)=>s+x.cents,0))}</b><form data-f="paid" data-emp="${id}" class="row" style="align-items:center"><span class="sub">Paie de</span><input type="month" name="m" value="${MONTH}" required><button class="btn ghost">Saisi dans Tugesto</button></form></div><ul class="sub">${l.map(x=>`<li>${dayLabel(x.date)} · ${CAT[x.cat]} · ${esc(x.desc)} · ${eur(x.cents)}</li>`).join('')}</ul></div>`).join(''):'<p class="sub">Rien à rembourser.</p>'}</section>`:''}`};
+  ${r.role==='MANAGER'?`<section class="card"><h2>À rembourser par virement (hors paie)</h2><p class="sub">Achats pour l'entreprise, repas et cadeaux clients, et tout type sans élément Tugesto. Les frais de déplacement, eux, partent tout seuls dans la paie via Tugesto.</p>${Object.keys(xf).length?Object.entries(xf).map(([id,l])=>`<div class="mt"><div class="between"><b>${esc(name(id))} · total ${eur(l.reduce((s,x)=>s+x.cents,0))}</b><form data-f="xfer" data-emp="${id}"><button class="btn">Virement fait</button></form></div><ul class="sub">${l.map(x=>`<li>${dayLabel(x.date)} · ${CAT[x.cat]} · ${esc(x.desc)} · ${eur(x.cents)}</li>`).join('')}</ul></div>`).join(''):'<p class="sub">Rien à rembourser.</p>'}</section>`:''}
+  ${r.role==='MANAGER'&&Object.keys(by).length?`<section class="card"><h2>Frais de déplacement non envoyés à Tugesto</h2>${Object.keys(by).length?Object.entries(by).map(([id,l])=>`<div class="mt"><div class="between"><b>${esc(name(id))} · total ${eur(l.reduce((s,x)=>s+x.cents,0))}</b><form data-f="paid" data-emp="${id}" class="row" style="align-items:center"><span class="sub">Paie de</span><input type="month" name="m" value="${MONTH}" required><button class="btn ghost">Saisi dans Tugesto</button></form></div><ul class="sub">${l.map(x=>`<li>${dayLabel(x.date)} · ${CAT[x.cat]} · ${esc(x.desc)} · ${eur(x.cents)}</li>`).join('')}</ul></div>`).join(''):''}</section>`:''}`};
 V.gDemandes=()=>{const pend=S.changes.filter(c=>c.status==='PENDING');const rep=S.changes.filter(c=>c.status==='APPROVED'&&!c.reported);
   return `<section class="card"><h1>Changements de données à valider</h1>${pend.length?`<ul class="list">${pend.map(c=>`<li><div><b>${esc(name(c.emp))}</b> · ${FIELD[c.field]}<div class="sub">Actuel : ${esc(c.old||'—')}</div><div>Nouveau : ${esc(c.value)}</div></div>${reviewForm('chg',c.id)}</li>`).join('')}</ul>`:'<p class="sub">Rien à valider.</p>'}</section>
   <section class="card"><h2>Validés, à saisir dans Tugesto</h2>${rep.length?`<ul class="list">${rep.map(c=>`<li><span>${esc(name(c.emp))} · ${FIELD[c.field]} : ${esc(c.value)}</span><span class="row">${['IBAN','PHONE'].includes(c.field)&&S.tg.links[c.emp]?`<button class="btn" data-a="tgChg" data-id="${c.id}">Envoyer à Tugesto</button>`:'<span class="sub">À saisir à la main dans Tugesto</span>'}<button class="btn ghost" data-a="chgDone" data-id="${c.id}">Saisi dans Tugesto</button></span></li>`).join('')}</ul>`:'<p class="sub">Rien à reporter.</p>'}</section>`};
@@ -408,6 +409,7 @@ document.addEventListener('submit',ev=>{const f=ev.target;if(!f.dataset.f)return
    case 'review':{const k=f.dataset.k,okd=sub?.value==='ok',note=g('n');const item=(k==='leave'?S.leaves:k==='exp'?S.expenses:S.changes).find(x=>x.id===f.dataset.id);
      if(!okd&&!note){err('Indique le motif du refus.');break}item.status=okd?'APPROVED':'REJECTED';item.reviewer=u.id;item.note=note;
      if(k==='chg'&&okd)S.emps[item.emp][item.field]=item.value;const sent=okd?(k==='leave'?tgAutoLeave(item):k==='exp'?tgAutoExpenses(item.emp):''):'';ok(okd?'Validé.'+sent:'Refusé, avec ta note.');break}
+   case 'xfer':{S.expenses.filter(x=>x.emp===f.dataset.emp&&x.status==='APPROVED'&&!x.payroll&&!x.transferred&&!S.tg.expMap[x.cat]).forEach(x=>x.transferred=TODAY);ok('Virement noté.');break}
    case 'paid':{const m=g('m');S.expenses.filter(x=>x.emp===f.dataset.emp&&x.status==='APPROVED'&&!x.payroll).forEach(x=>x.payroll=m);ok(`Frais notés comme remboursés sur la paie de ${m}.`);break}
    case 'hol':{if(!g('d')||!g('n'))break;S.holidays=S.holidays.filter(h=>h.date!==g('d'));S.holidays.push({date:g('d'),name:g('n')});refreshPending();ok('Jour férié ajouté. Les demandes en attente sont recalculées.');break}
   }
