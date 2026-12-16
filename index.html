@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Espace employé · démo</title>
+<meta name="claude:search" content="Démo interactive d'un espace employé pour une petite filiale espagnole : pointage du registre horaire, demandes d'absence, notes de frais, documents de paie, validations par les managers et clôture mensuelle. On change de rôle (salariée, manager, RH) depuis un bandeau en haut. Interface sobre d'application web, cartes blanches sur fond gris clair, données fictives.">
+<style>
+/* VOICE: reprend l'interface Puncto que les salariés connaissent déjà : sobre, aérée, utilitaire.
+   IDEA: même ossature que Puncto (menu latéral, en-tête de page, panneau gris contenant des cartes blanches).
+   PICTURE: l'écran de l'application elle-même, ouvert en plein usage.
+   COLOUR and TYPE: Figtree ; encre #181d27, gris #f7f7f5, bordures #e9eaeb, bouton vert sapin #193b3b, badges vert d'eau.
+   LAYOUT: menu latéral de 236px, contenu à droite ; sous 760px le menu passe en barre horizontale. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#121416);--panel:light-dark(#f7f7f5,#1a1d20);--card:light-dark(#fff,#202428);--ink:light-dark(#181d27,#eef0f2);--mute:light-dark(rgba(24,29,39,.72),rgba(238,240,242,.7));
+--line:light-dark(#e9eaeb,#30353a);--soft:light-dark(#fafafa,#1c2024);--hover:light-dark(rgba(232,234,236,.7),rgba(255,255,255,.07));
+--pri:light-dark(#193b3b,#2f6b6b);--go:light-dark(#0f6b4f,#4ade9f);--goBg:light-dark(#e3f6ee,#0f2a20);--goDot:#14a37a;
+--stop:light-dark(#b42318,#f97066);--stopBg:light-dark(#fef3f2,#2c1414);--wait:light-dark(#93370d,#fdb022);--waitBg:light-dark(#fffaeb,#2b2210);--demo:#1e3a8a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}a{color:inherit}
+.demo{background:var(--demo);color:#fff;padding:7px 18px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px}
+.demo b{font-weight:600}.demo .who{display:flex;gap:6px;flex-wrap:wrap}
+.demo button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:4px 12px;min-height:32px;cursor:pointer}
+.demo button[aria-pressed=true]{background:#fff;color:#1e3a8a;font-weight:600}.demo .reset{margin-left:auto;background:none;border:0;text-decoration:underline;padding:0}
+.shell{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:calc(100vh - 46px)}
+aside{border-right:1px solid var(--line);padding:14px 8px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:calc(100vh - 46px)}
+.logo{display:flex;align-items:center;gap:9px;padding:4px 8px 14px;font-weight:700;font-size:19px;letter-spacing:-.01em}
+.logo i{width:28px;height:28px;border-radius:8px;background:var(--pri);color:#fff;display:grid;place-items:center;font-style:normal;font-size:15px}
+.nav a,.nav button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:4px;text-decoration:none;font-size:15px;background:none;border:0;cursor:pointer;text-align:left}
+.nav a:hover,.nav button:hover{background:var(--hover)}.nav a.on{background:var(--hover);font-weight:600}
+.nav svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.nav .chev{margin-left:auto;width:15px;height:15px;transition:transform .15s}.nav .open .chev{transform:rotate(180deg)}
+.nav .subnav a{padding-left:39px;font-size:14px}
+.count{margin-left:auto;border-radius:999px;padding:0 7px;font-size:11px;font-weight:600;background:#f79009;color:#fff;line-height:18px}
+.org{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;font-size:15px}
+.org i{width:22px;height:22px;border-radius:5px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px}
+.org span{display:flex;flex-direction:column;line-height:1.2}.org small{color:var(--mute);font-size:12px}
+main{padding:26px clamp(16px,2.2vw,28px) 60px;display:grid;gap:18px;align-content:start;max-width:1120px;width:100%}
+.phead{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between}
+.phead h1{font-size:24px;font-weight:600;line-height:32px;margin:0}.phead p{margin:2px 0 0;color:var(--mute)}
+.panel{background:var(--panel);border-radius:8px;padding:clamp(12px,2vw,24px);display:grid;gap:24px}
+.card{background:var(--card);padding:24px}
+.ctitle{display:flex;align-items:center;gap:12px;margin:0 0 18px}.ctitle h2{font-size:18px;font-weight:600;margin:0}
+.ico{width:30px;height:30px;border-radius:6px;background:var(--panel);display:grid;place-items:center;flex:none}.ico svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+h3{font-size:15px;font-weight:600;margin:0}
+.sub{color:var(--mute);font-size:13px}.muted{color:var(--mute)}.mt{margin-top:14px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.between{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mute)}
+input,select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 12px;font-size:14px;height:40px}
+input[type=file]{height:auto;padding:8px;border-style:dashed;background:var(--soft)}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:8px;padding:0 14px;height:40px;background:var(--pri);color:#fff;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
+.btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.btn.go{background:var(--pri)}.btn.ghost{background:var(--soft);border:1px solid var(--line);color:var(--ink);font-weight:500;border-radius:6px}
+.btn.link{background:none;padding:0;height:auto;color:var(--mute);font-weight:500;text-decoration:none}.btn.link:hover{color:var(--ink);text-decoration:underline}
+.btn.big{height:48px;font-size:16px;padding:0 22px}.btn.stop{background:var(--stop)}.btn:disabled{opacity:.35;cursor:not-allowed}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;background:var(--soft);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--mute);padding:12px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top;font-weight:500}tbody tr:last-child td{border-bottom:0}tbody tr:hover td{background:var(--soft)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:16px;padding:3px 9px;font-size:12px;font-weight:500;white-space:nowrap}
+.tag::before{content:"";width:12px;height:12px;border-radius:50%;flex:none;background:currentColor;opacity:.85}
+.APPROVED{background:var(--goBg);color:var(--go)}.APPROVED::before{background:var(--goDot) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 6.2l1.7 1.6 3.3-3.6' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;opacity:1}
+.PENDING{background:var(--waitBg);color:var(--wait)}.REJECTED{background:var(--stopBg);color:var(--stop)}.CANCELLED{background:var(--soft);color:var(--mute);border:1px solid var(--line)}
+.flash{border-radius:8px;padding:10px 14px;font-weight:500}.flash.ok{background:var(--goBg);color:var(--go)}.flash.err{background:var(--stopBg);color:var(--stop)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.stat{border:1px solid var(--line);border-radius:8px;padding:14px 16px}.stat.hi{background:var(--goBg);border-color:transparent}.stat b{display:block;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+.list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:6px}.list>li{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}.list>li:last-child{border:0}
+.punch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}.clock{font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;margin-top:4px}
+.hero{background:var(--panel);border-radius:8px;padding:24px;display:grid;grid-template-columns:auto minmax(0,1.2fr) minmax(0,1fr);gap:20px 28px;align-items:center}
+.avatar{width:90px;height:90px;border-radius:50%;background:light-dark(#e9eaeb,#30353a);display:grid;place-items:center;font-size:30px;font-weight:500}
+.hero h2{font-size:30px;font-weight:600;margin:0 0 8px;line-height:1.1}
+dl.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0;font-size:14px}dl.kv dt{color:var(--mute)}dl.kv dd{margin:0;text-align:right;font-weight:500}
+.contract{background:var(--card);padding:18px 20px;display:grid;gap:2px}.contract b{font-size:16px;font-weight:600}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 40px}.fields dt{color:var(--mute);font-size:14px}.fields dd{margin:4px 0 0;font-weight:600}
+details.pop{display:inline-block;position:relative}details.pop>summary{cursor:pointer;color:var(--mute);list-style:none;font-weight:500}details.pop>summary::-webkit-details-marker{display:none}
+details.pop>div{position:absolute;right:0;z-index:4;width:min(340px,86vw);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;box-shadow:0 12px 32px rgba(16,24,40,.12);display:grid;gap:10px;text-align:left;font-weight:400}
+.empty{background:var(--soft);border-radius:6px;padding:28px;text-align:center;color:var(--mute)}
+.tour{border:1px dashed var(--line);border-radius:8px;padding:14px 16px;font-size:13px}.tour ol{margin:6px 0 0;padding-left:20px}
+@media(max-width:760px){.shell{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px}
+ .logo{padding:4px 8px}.nav{display:contents}.nav a,.nav button{width:auto;font-size:14px;padding:7px 9px}.nav svg{display:none}.nav .chev{display:inline}.nav .subnav{display:flex;flex-wrap:wrap;width:100%}.nav .subnav a{padding-left:9px}.org{display:none}
+ .hero{grid-template-columns:auto minmax(0,1fr)}.hero .contract{grid-column:1/-1}.fields{grid-template-columns:1fr}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.punch{grid-template-columns:1fr}.demo .reset{margin-left:0}input,select{font-size:16px}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(8em + 12px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:400;font-size:12px;text-transform:uppercase}.stack td:empty{display:none}.card{padding:16px}}
+@media(prefers-reduced-motion:no-preference){.flash{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(-4px)}}}
+.log{background:#f7f7f5;border:1px solid var(--line,#e9eaeb);border-radius:6px;padding:12px;font:12px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap;margin:0}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="demo" id="demo">
+  <b>Démo · données fictives</b>
+  <span>Voir l'espace en tant que :</span>
+  <span class="who" id="who"></span>
+  <button class="reset" id="reset">Réinitialiser la démo</button>
+</div>
+<div class="shell"><aside id="nav"></aside>
+<main id="app"><p>Chargement de la démo…</p></main></div>
+<script>
+{
+const KEY='espace-employe-demo-v1';
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+const TODAY=ds(new Date());const MONTH=TODAY.slice(0,7);const YEAR=+TODAY.slice(0,4);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=c=>(c/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const hm=m=>`${Math.floor(m/60)} h ${pad(Math.round(m%60))}`;
+const tm=ms=>{const d=new Date(ms);return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const dayLabel=s=>pd(s).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+const monthLabel=m=>{const t=pd(m+'-15').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});return t[0].toUpperCase()+t.slice(1)};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const at=(day,time)=>{const [h,mi]=time.split(':').map(Number);const d=pd(day);d.setHours(h,mi,0,0);return d.getTime()};
+
+const LEAVE={VACACIONES:'Congés payés',BAJA_MEDICA:'Arrêt maladie',PERMISO_RETRIBUIDO:'Congé rémunéré (permiso)',ASUNTOS_PROPIOS:'Convenance personnelle',OTRO:'Autre'};
+const STATUS={PENDING:'En attente',APPROVED:'Validée',REJECTED:'Refusée',CANCELLED:'Annulée'};
+const CAT={TRANSPORTE:'Transport',KILOMETRAJE:'Indemnités kilométriques',COMIDA:'Repas',ALOJAMIENTO:'Hébergement',MATERIAL:'Matériel',OTRO:'Autre'};
+const DOC={NOMINA:'Fiche de paie',CONTRATO:'Contrat',CERTIFICADO_IRPF:'Certificat IRPF',MODELO_145:'Modelo 145',DNI:'DNI / NIE',RIB:'Justificatif bancaire',OTRO:'Autre'};
+const FIELD={ADDRESS:'Adresse postale',PHONE:'Téléphone',PERSONAL_EMAIL:'Email perso',IBAN:'IBAN'};
+const KM=26;
+
+function seed(){
+  const emps={
+    ana:{id:'ana',first:'Ana',last:'García',email:'ana.garcia@galadrim.es',role:'EMPLOYEE',manager:'pablo',job:'Développeuse',team:'Madrid',contract:'CDI (indefinido)',since:'2024-03-04',vac:23,ADDRESS:'Calle de Alcalá 120, 28009 Madrid',PHONE:'+34 612 345 678',PERSONAL_EMAIL:'ana.g@example.com',IBAN:'ES9121000418450200051332'},
+    lucia:{id:'lucia',first:'Lucía',last:'Martín',email:'lucia.martin@galadrim.es',role:'EMPLOYEE',manager:'pablo',job:'Développeuse',team:'Madrid',contract:'CDI (indefinido)',since:'2025-09-01',vac:23,ADDRESS:'Calle Mayor 8, 28013 Madrid',PHONE:'+34 611 222 333',PERSONAL_EMAIL:'lucia@example.com',IBAN:'ES7921000813610123456789'},
+    pablo:{id:'pablo',first:'Pablo',last:'Ruiz',email:'pablo.ruiz@galadrim.es',role:'EMPLOYEE',manager:null,job:'Lead développeur',team:'Madrid',contract:'CDI (indefinido)',since:'2023-01-09',vac:23,ADDRESS:'Paseo del Prado 30, 28014 Madrid',PHONE:'+34 600 111 222',PERSONAL_EMAIL:'pablo@example.com',IBAN:'ES6000491500051234567892'},
+    laetitia:{id:'laetitia',first:'Claire',last:'Moreau',email:'claire.moreau@galadrim.fr',role:'MANAGER',manager:null,job:'Gestionnaire RH',team:'Paris',contract:'—',since:'',vac:25,ADDRESS:'',PHONE:'',PERSONAL_EMAIL:'',IBAN:''}};
+  const holidays=[['01-01','Año Nuevo'],['01-06','Epifanía'],['05-01','Fiesta del Trabajo'],['08-15','Asunción'],['10-12','Fiesta Nacional'],['11-01','Todos los Santos'],['12-06','Constitución'],['12-08','Inmaculada Concepción'],['12-25','Navidad']].map(([d,n])=>({date:`${YEAR}-${d}`,name:n}));
+  const hol=new Set(holidays.map(h=>h.date));
+  const time=[];
+  for(const [id,j] of [['ana',0],['lucia',7],['pablo',-5]]){
+    for(let d=pd(MONTH+'-01');ds(d)<TODAY;d.setDate(d.getDate()+1)){
+      const s=ds(d);if(d.getDay()%6===0||hol.has(s))continue;
+      const k=(d.getDate()*7+j+30)%17;
+      time.push({id:uid(),emp:id,start:at(s,`0${8+(k>8?1:0)}:${pad((k*3)%60)}`.slice(-5)),end:at(s,'13:30'),src:'CLOCK'});
+      time.push({id:uid(),emp:id,start:at(s,'14:30'),end:at(s,`18:${pad((k*2)%30)}`),src:'CLOCK'});
+    }
+  }
+  // Pablo est déjà en poste ce matin
+  if(pd(TODAY).getDay()%6!==0)time.push({id:uid(),emp:'pablo',start:at(TODAY,'08:55'),end:null,src:'CLOCK'});
+  let nm=pd(TODAY);nm.setDate(nm.getDate()+((8-nm.getDay())%7||7)+7);const vacStart=ds(nm);
+  const S={me:'ana',view:'registre',flash:null,emps,holidays,time,
+    leaves:[
+      {id:uid(),emp:'ana',type:'VACACIONES',start:vacStart,end:addDays(vacStart,4),comment:'Vacances en famille',status:'PENDING'},
+      {id:uid(),emp:'lucia',type:'BAJA_MEDICA',start:addDays(TODAY,-6),end:addDays(TODAY,-5),comment:'',status:'APPROVED',reviewer:'pablo',reported:false},
+      {id:uid(),emp:'ana',type:'VACACIONES',start:`${YEAR}-08-03`,end:`${YEAR}-08-14`,comment:'Été',status:'APPROVED',reviewer:'pablo',reported:true},
+    ],
+    expenses:[
+      {id:uid(),emp:'ana',date:addDays(TODAY,-4),cat:'COMIDA',desc:'Déjeuner client Acme',cents:4230,receipt:'ticket-restaurant.jpg',status:'PENDING'},
+      {id:uid(),emp:'lucia',date:addDays(TODAY,-9),cat:'KILOMETRAJE',desc:'Madrid – Toledo aller-retour (atelier client)',cents:142*KM,km:142,status:'APPROVED',reviewer:'pablo'},
+      {id:uid(),emp:'pablo',date:addDays(TODAY,-2),cat:'TRANSPORTE',desc:'Taxi aéroport, retour de Paris',cents:3200,receipt:'taxi.pdf',status:'PENDING'},
+    ],
+    changes:[{id:uid(),emp:'lucia',field:'ADDRESS',old:'Calle Mayor 8, 28013 Madrid',value:'Calle de Toledo 52, 28005 Madrid',status:'PENDING'}],
+    docs:[],closes:{},tg:tgSeed()};
+  for(const e of ['ana','lucia','pablo'])for(const k of [2]){const d=pd(MONTH+'-01');d.setMonth(d.getMonth()-k);const p=ds(d).slice(0,7);
+    S.docs.push({id:uid(),emp:e,type:'NOMINA',period:p,name:`nomina_${p}.pdf`,by:'laetitia',date:ds(new Date(d.getFullYear(),d.getMonth()+1,2))});}
+  S.docs.push({id:uid(),emp:'ana',type:'CONTRATO',period:'',name:'contrato_indefinido.pdf',by:'laetitia',date:'2024-03-01'});
+  S.leaves.forEach(l=>l.days=workDays(l.start,l.end,S));
+  return S;
+}
+function tgSeed(){return{links:{ana:101,lucia:102},map:{VACACIONES:'Vacaciones',BAJA_MEDICA:'Enfermedad común'},log:[],next:9001}}
+// Fiches Tugesto fictives : ce que renverrait GET /trabajadores
+const TG_WORKERS=[{id:101,n:'GARCÍA, ANA'},{id:102,n:'MARTÍN, LUCÍA'},{id:103,n:'RUIZ, PABLO'}];
+const TG_TYPES=['Vacaciones','Enfermedad común','Accidente no laboral','Días de libre disposición','Permiso parental retribuido','Absentismo'];
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(!S||!S.emps)S=seed();
+if(!S.tg)S.tg=tgSeed();
+const tgLog=(line)=>{S.tg.log.unshift(tm(Date.now())+'  '+line);S.tg.log=S.tg.log.slice(0,12)};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+
+function workDays(a,b,st=S){const hol=new Set(st.holidays.map(h=>h.date));let n=0;for(let d=pd(a);ds(d)<=b;d.setDate(d.getDate()+1)){if(d.getDay()%6&&!hol.has(ds(d)))n++}return n}
+const me=()=>S.emps[S.me];
+const name=id=>`${S.emps[id].first} ${S.emps[id].last}`;
+const canReview=(r,empId)=>r.id!==empId&&(r.role==='MANAGER'||S.emps[empId].manager===r.id);
+const scope=r=>Object.keys(S.emps).filter(id=>canReview(r,id));
+const isReviewer=r=>scope(r).length>0;
+function balance(id){const e=S.emps[id];const l=S.leaves.filter(x=>x.emp===id&&x.type==='VACACIONES'&&x.start.startsWith(YEAR));
+  const ap=l.filter(x=>x.status==='APPROVED').reduce((s,x)=>s+x.days,0),pe=l.filter(x=>x.status==='PENDING').reduce((s,x)=>s+x.days,0);return{allow:e.vac,ap,pe,rest:e.vac-ap-pe}}
+const ok=t=>S.flash={ok:true,t};const err=t=>S.flash={ok:false,t};
+const openEntry=id=>S.time.find(t=>t.emp===id&&!t.end&&!t.voided);
+function monthTime(id,m){const days={};let total=0;for(const t of S.time.filter(t=>t.emp===id&&!t.voided&&ds(new Date(t.start)).startsWith(m)).sort((a,b)=>a.start-b.start)){
+  const d=ds(new Date(t.start));const min=((t.end??Date.now())-t.start)/60000;(days[d]??=[]).push(t);total+=min}return{days,total}}
+
+/* ---------- vues ---------- */
+const V={};
+V.compte=()=>{const e=me();const masked=e.IBAN?`${e.IBAN.slice(0,4)} •••• ${e.IBAN.slice(-4)}`:'—';
+  const field=f=>{const pend=S.changes.find(c=>c.emp===e.id&&c.field===f&&c.status==='PENDING');const val=f==='IBAN'?masked:(e[f]||'—');
+    return `<div><dt>${FIELD[f]}</dt><dd>${esc(val)} ${pend?'':`<details class="pop"><summary>Modifier</summary><div><form data-f="change" data-field="${f}"><label class="f">Nouvelle valeur<input name="v" required></label><button class="btn mt">Envoyer la demande</button></form><span class="sub">Rien ne change tant que les RH n'ont pas validé.</span></div></details>`}
+    ${pend?`<div class="mt"><span class="tag PENDING">Changement en attente</span> <span class="sub">${esc(f==='IBAN'?'•••• '+pend.value.slice(-4):pend.value)}</span></div>`:''}</dd></div>`};
+  return `<div class="hero"><div class="avatar">${esc(e.first[0]+e.last[0])}</div><div><h2>${esc(name(e.id))}</h2><dl class="kv"><dt>Équipe</dt><dd>${esc(e.team)}</dd><dt>Poste</dt><dd>${esc(e.job)}</dd><dt>Manager</dt><dd>${e.manager?esc(name(e.manager)):'N/A'}</dd></dl></div>
+   <div class="contract"><div class="between"><b>${esc(e.contract)}</b>${e.since?'<span class="tag APPROVED">Contrat en cours</span>':''}</div><span class="muted">${e.since?'Depuis le '+pd(e.since).toLocaleDateString('fr-FR'):''}</span><span class="muted">${e.vac} jours de congés par an</span></div></div>
+  <section class="card"><h2>Informations personnelles</h2><dl class="fields" style="margin:0"><div><dt>Prénom</dt><dd>${esc(e.first)}</dd></div><div><dt>Nom</dt><dd>${esc(e.last)}</dd></div><div><dt>Adresse email</dt><dd>${esc(e.email)} <span class="tag CANCELLED" style="padding:1px 6px">Pro</span></dd></div>${['ADDRESS','PHONE','PERSONAL_EMAIL'].map(field).join('')}</dl></section>
+  <section class="card"><h2>Coordonnées bancaires</h2><dl class="fields" style="margin:0">${field('IBAN')}</dl></section>`};
+V.documents=()=>{const e=me();const list=S.docs.filter(d=>d.emp===e.id).sort((a,b)=>(b.period||b.date).localeCompare(a.period||a.date));
+  return `<section class="card"><h1>Mes documents</h1><p class="sub">Fiches de paie et documents déposés par les RH, et pièces que tu as déposées toi-même.</p>${docTable(list,false)}</section>
+  <section class="card"><h2>Déposer un document</h2><form data-f="docMine" class="row"><label class="f">Type<select name="type">${['DNI','RIB','MODELO_145','OTRO'].map(t=>`<option value="${t}">${DOC[t]}</option>`).join('')}</select></label>
+  <label class="f">Fichier (PDF, JPG, PNG, 10 Mo max)<input type="file" name="file" required accept="application/pdf,image/jpeg,image/png"></label><button class="btn">Déposer</button></form></section>`};
+function docTable(list,showEmp){if(!list.length)return '<p class="sub">Aucun document pour l\'instant.</p>';
+  return `<div class="scroll"><table class="stack"><thead><tr>${showEmp?'<th>Salarié</th>':''}<th>Type</th><th>Période</th><th>Fichier</th><th>Déposé par</th><th></th></tr></thead><tbody>${list.map(d=>`<tr>${showEmp?`<td>${esc(name(d.emp))}</td>`:''}<td>${DOC[d.type]}</td><td>${esc(d.period||'—')}</td><td>${esc(d.name)}</td><td>${esc(S.emps[d.by].first)}, ${dayLabel(d.date)}</td><td class="num"><button class="btn link" data-a="dl">Télécharger</button></td></tr>`).join('')}</tbody></table></div>`}
+
+let regMonth=MONTH;
+V.registre=()=>{const e=me();const open=openEntry(e.id);const {days,total}=monthTime(e.id,regMonth);
+  const voided=S.time.filter(t=>t.emp===e.id&&t.voided&&ds(new Date(t.start)).startsWith(regMonth));
+  return `<section class="card punch"><div><h1>Registre horaire</h1><div class="clock" id="clock">${tm(Date.now())}</div>
+   <p class="sub" style="margin:6px 0 0">${open?`En poste depuis <b>${tm(open.start)}</b>`:'Tu n\'es pas pointé en ce moment.'}</p></div>
+   <button class="btn big ${open?'stop':'go'}" data-a="punch">${open?'Pointer le départ':'Pointer l\'arrivée'}</button>
+   <p class="sub" style="grid-column:1/-1;margin:0">Pointe au début et à la fin de chaque plage de travail, y compris autour de la pause déjeuner. Un oubli se corrige sur 31 jours, avec un motif, et la correction reste tracée.</p></section>
+  <section class="card">${monthNav(regMonth,'regMonth')}${timeTable(days,total,true)}
+   ${voided.length?`<details class="mt"><summary class="sub" style="cursor:pointer">Plages annulées ou corrigées (${voided.length})</summary><ul class="sub">${voided.map(t=>`<li><s>${dayLabel(ds(new Date(t.start)))} ${tm(t.start)}–${t.end?tm(t.end):'…'}</s> · ${esc(t.voidReason)}</li>`).join('')}</ul></details>`:''}</section>
+  <section class="card"><h2>Ajouter une plage oubliée</h2>${entryForm('add')}</section>`};
+function monthNav(m,v){return `<div class="between" style="margin-bottom:10px"><div class="row" style="align-items:center"><button class="btn ghost" data-a="month" data-v="${v}" data-d="-1" aria-label="Mois précédent">←</button><b style="min-width:9em;text-align:center">${monthLabel(m)}</b><button class="btn ghost" data-a="month" data-v="${v}" data-d="1" aria-label="Mois suivant">→</button></div><button class="btn link" data-a="csv">Télécharger en CSV</button></div>`}
+function entryForm(kind,t){const day=t?ds(new Date(t.start)):TODAY;
+  return `<form data-f="entry" ${t?`data-id="${t.id}"`:''} class="row"><label class="f">Jour<input type="date" name="day" required value="${day}" max="${TODAY}"></label><label class="f">Arrivée<input type="time" name="s" required value="${t?tm(t.start):''}"></label><label class="f">Départ<input type="time" name="e" required value="${t&&t.end?tm(t.end):''}"></label><label class="f" style="flex:1 1 14em">Motif<input name="r" required minlength="3" placeholder="Ex. oubli de pointage"></label><button class="btn">Enregistrer</button></form>`}
+function timeTable(days,total,edit){const keys=Object.keys(days);if(!keys.length)return '<p class="sub">Aucun pointage ce mois-ci.</p>';
+  return `<div class="scroll"><table class="stack"><thead><tr><th>Jour</th><th>Arrivée</th><th>Départ</th><th>Durée</th><th>Origine</th><th></th></tr></thead><tbody>${keys.map(k=>days[k].map((t,i)=>`<tr><td>${i?'':`<b>${dayLabel(k)}</b><div class="sub">${hm(days[k].reduce((s,x)=>s+((x.end??Date.now())-x.start)/60000,0))}</div>`}</td><td class="num" style="text-align:left">${tm(t.start)}</td><td>${t.end?tm(t.end):'<span style="color:var(--go)">En cours</span>'}</td><td class="num" style="text-align:left">${t.end?hm((t.end-t.start)/60000):''}</td><td>${t.src==='CLOCK'?'Pointage':'Saisie manuelle'}${t.reason?`<div class="sub">${esc(t.reason)}</div>`:''}</td><td class="num">${edit?`<details class="pop"><summary>Corriger</summary><div>${entryForm('fix',t)}<form data-f="void" data-id="${t.id}" class="row"><input name="r" required minlength="3" placeholder="Motif d'annulation" style="flex:1"><button class="btn link" style="color:var(--stop)">Annuler la plage</button></form></div></details>`:''}</td></tr>`).join('')).join('')}
+   <tr><td><b>Total du mois</b></td><td></td><td></td><td class="num" style="text-align:left"><b>${hm(total)}</b></td><td></td><td></td></tr></tbody></table></div>`}
+
+V.absences=()=>{const e=me();const b=balance(e.id);const list=S.leaves.filter(l=>l.emp===e.id).sort((a,b)=>b.start.localeCompare(a.start));
+  return `<section class="card"><h1>Congés payés ${YEAR}</h1><p class="sub">En jours ouvrés, hors week-ends et jours fériés.</p><div class="stats mt">${[['Droit',b.allow],['Validés',b.ap],['En attente',b.pe],['Disponibles',b.rest]].map(([l,v],i)=>`<div class="stat ${i===3?'hi':''}"><span class="sub">${l}</span><b>${v}</b></div>`).join('')}</div></section>
+  <section class="card"><h2>Demander une absence</h2><form data-f="leave" class="row"><label class="f">Type<select name="type">${Object.entries(LEAVE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+   <label class="f">Du<input type="date" name="s" required></label><label class="f">Au (inclus)<input type="date" name="e" required></label><label class="f" style="flex:1 1 14em">Commentaire<input name="c" maxlength="300"></label><button class="btn">Envoyer la demande</button></form>
+   <p class="sub">Pour un arrêt maladie, dépose l'arrêt dans Documents.</p></section>
+  <section class="card"><h2>Mes absences</h2>${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Type</th><th>Dates</th><th>Jours</th><th>Statut</th><th></th></tr></thead><tbody>${list.map(l=>`<tr><td>${LEAVE[l.type]}${l.comment?`<div class="sub">${esc(l.comment)}</div>`:''}</td><td>${range(l)}</td><td>${l.days}</td><td><span class="tag ${l.status}">${STATUS[l.status]}</span>${l.note?`<div class="sub">${esc(S.emps[l.reviewer].first)} : ${esc(l.note)}</div>`:''}</td><td class="num">${l.status==='PENDING'||(l.status==='APPROVED'&&l.start>TODAY)?`<button class="btn link" data-a="cancelLeave" data-id="${l.id}">Annuler</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Aucune absence.</p>'}</section>`};
+const range=l=>l.start===l.end?dayLabel(l.start):`${dayLabel(l.start)} → ${dayLabel(l.end)}`;
+
+let expCat='COMIDA';
+V.frais=()=>{const e=me();const list=S.expenses.filter(x=>x.emp===e.id).sort((a,b)=>b.date.localeCompare(a.date));const km=expCat==='KILOMETRAJE';
+  return `<section class="card"><h1>Déclarer une dépense</h1><form data-f="expense" class="row mt"><label class="f">Date<input type="date" name="d" required value="${TODAY}" max="${TODAY}"></label>
+   <label class="f">Catégorie<select name="cat" data-a="cat">${Object.entries(CAT).map(([k,v])=>`<option value="${k}" ${k===expCat?'selected':''}>${v}</option>`).join('')}</select></label>
+   ${km?'<label class="f">Kilomètres<input name="km" type="number" min="1" max="2000" required style="width:8em"></label>':'<label class="f">Montant TTC<input name="amt" inputmode="decimal" required placeholder="0,00 €" style="width:8em"></label>'}
+   <label class="f" style="flex:1 1 14em">Objet<input name="desc" required minlength="3"></label>
+   ${km?`<p class="sub" style="flex-basis:100%;margin:0">Véhicule personnel : ${eur(KM)} par km (barème exonéré d'IRPF), sans justificatif.</p>`:'<label class="f">Justificatif (photo ou PDF)<input type="file" name="file" required accept="application/pdf,image/jpeg,image/png"></label>'}
+   <button class="btn">Envoyer</button></form></section>
+  <section class="card"><h2>Mes notes de frais</h2>${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Objet</th><th class="num">Montant</th><th>Statut</th><th></th></tr></thead><tbody>${list.map(x=>`<tr><td>${dayLabel(x.date)}</td><td>${esc(x.desc)}<div class="sub">${CAT[x.cat]}${x.km?` · ${x.km} km × ${eur(KM)}`:''}${x.receipt?` · ${esc(x.receipt)}`:''}</div></td><td class="num">${eur(x.cents)}</td><td><span class="tag ${x.status}">${STATUS[x.status]}</span>${x.payroll?`<div class="sub">Remboursé sur la paie de ${x.payroll}</div>`:''}${x.note?`<div class="sub">${esc(S.emps[x.reviewer].first)} : ${esc(x.note)}</div>`:''}</td><td class="num">${x.status==='PENDING'?`<button class="btn link" data-a="cancelExp" data-id="${x.id}">Retirer</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Aucune note de frais.</p>'}</section>`};
+
+/* ---------- gestion ---------- */
+const reviewForm=(kind,id)=>`<form data-f="review" data-k="${kind}" data-id="${id}" class="row" style="align-items:center"><input name="n" placeholder="Motif (si refus)" style="width:12em"><button class="btn go" name="d" value="ok">Valider</button><button class="btn ghost" name="d" value="no">Refuser</button></form>`;
+V.gAbs=()=>{const r=me();const sc=scope(r);const pend=S.leaves.filter(l=>l.status==='PENDING'&&sc.includes(l.emp));
+  const todo=S.leaves.filter(l=>(l.status==='APPROVED'&&!l.reported)||(l.status==='CANCELLED'&&l.reported));
+  const up=S.leaves.filter(l=>l.status==='APPROVED'&&sc.includes(l.emp)&&l.end>=TODAY);
+  return `<section class="card"><h1>Absences à valider</h1>${pend.length?`<ul class="list">${pend.map(l=>{const b=balance(l.emp);return `<li><div><b>${esc(name(l.emp))}</b> · ${LEAVE[l.type]}<div>${range(l)} · ${l.days} jours ouvrés</div>${l.type==='VACACIONES'?`<div class="sub">Solde ${YEAR} : ${b.rest+l.days} → ${b.rest}</div>`:''}${l.comment?`<div class="sub">« ${esc(l.comment)} »</div>`:''}</div>${reviewForm('leave',l.id)}</li>`}).join('')}</ul>`:'<p class="sub">Rien à valider.</p>'}</section>
+  ${r.role==='MANAGER'?`<section class="card"><h2>À reporter dans Tugesto</h2>${todo.length?`<ul class="list">${todo.map(l=>`<li><span>${esc(name(l.emp))} · ${LEAVE[l.type]} · ${range(l)} (${l.days} j)${l.status==='CANCELLED'?' <span class="tag REJECTED">Annulée : à retirer de Tugesto</span>':''}</span><span class="row">${(l.status==='APPROVED'?S.tg.links[l.emp]&&S.tg.map[l.type]:l.tgEvent)?`<button class="btn" data-a="tgLeave" data-id="${l.id}">${l.status==='CANCELLED'?'Retirer de Tugesto':'Envoyer à Tugesto'}</button>`:''}<button class="btn ghost" data-a="leaveDone" data-id="${l.id}">Fait</button></span></li>`).join('')}</ul>`:'<p class="sub">Rien à reporter.</p>'}</section>`:''}
+  <section class="card"><h2>Absences validées à venir</h2>${up.length?`<ul class="list">${up.map(l=>`<li><span>${esc(name(l.emp))} · ${LEAVE[l.type]} · ${range(l)}</span></li>`).join('')}</ul>`:'<p class="sub">Aucune absence prévue.</p>'}</section>
+  ${r.role==='MANAGER'?`<section class="card"><h2>Jours fériés ${YEAR}</h2><p class="sub">Nationaux pré-remplis ; ajoute les fêtes régionales et locales du lieu de travail. Ils ne sont pas décomptés des congés.</p><ul class="list">${S.holidays.filter(h=>h.date.startsWith(YEAR)).sort((a,b)=>a.date.localeCompare(b.date)).map(h=>`<li><span>${dayLabel(h.date)} · ${esc(h.name)}</span><button class="btn link" data-a="delHol" data-d="${h.date}">Retirer</button></li>`).join('')}</ul><form data-f="hol" class="row mt"><input type="date" name="d" required><input name="n" required placeholder="Nom (ex. San Isidro)"><button class="btn">Ajouter</button></form></section>`:''}`};
+V.gFrais=()=>{const r=me();const sc=scope(r);const pend=S.expenses.filter(x=>x.status==='PENDING'&&sc.includes(x.emp));
+  const pay=S.expenses.filter(x=>x.status==='APPROVED'&&!x.payroll);const by={};pay.forEach(x=>(by[x.emp]??=[]).push(x));
+  return `<section class="card"><h1>Notes de frais à valider</h1>${pend.length?`<ul class="list">${pend.map(x=>`<li><div><b>${esc(name(x.emp))}</b> · ${eur(x.cents)}<div>${dayLabel(x.date)} · ${CAT[x.cat]} · ${esc(x.desc)}</div><div class="sub">${x.km?`${x.km} km × ${eur(KM)}`:`Justificatif : ${esc(x.receipt)}`}</div></div>${reviewForm('exp',x.id)}</li>`).join('')}</ul>`:'<p class="sub">Rien à valider.</p>'}</section>
+  ${r.role==='MANAGER'?`<section class="card"><h2>À rembourser sur la paie (à saisir dans Tugesto)</h2>${Object.keys(by).length?Object.entries(by).map(([id,l])=>`<div class="mt"><div class="between"><b>${esc(name(id))} · total ${eur(l.reduce((s,x)=>s+x.cents,0))}</b><form data-f="paid" data-emp="${id}" class="row" style="align-items:center"><span class="sub">Paie de</span><input type="month" name="m" value="${MONTH}" required><button class="btn ghost">Saisi dans Tugesto</button></form></div><ul class="sub">${l.map(x=>`<li>${dayLabel(x.date)} · ${CAT[x.cat]} · ${esc(x.desc)} · ${eur(x.cents)}</li>`).join('')}</ul></div>`).join(''):'<p class="sub">Rien à rembourser.</p>'}</section>`:''}`};
+V.gDemandes=()=>{const pend=S.changes.filter(c=>c.status==='PENDING');const rep=S.changes.filter(c=>c.status==='APPROVED'&&!c.reported);
+  return `<section class="card"><h1>Changements de données à valider</h1>${pend.length?`<ul class="list">${pend.map(c=>`<li><div><b>${esc(name(c.emp))}</b> · ${FIELD[c.field]}<div class="sub">Actuel : ${esc(c.old||'—')}</div><div>Nouveau : ${esc(c.value)}</div></div>${reviewForm('chg',c.id)}</li>`).join('')}</ul>`:'<p class="sub">Rien à valider.</p>'}</section>
+  <section class="card"><h2>Validés, à saisir dans Tugesto</h2>${rep.length?`<ul class="list">${rep.map(c=>`<li><span>${esc(name(c.emp))} · ${FIELD[c.field]} : ${esc(c.value)}</span><span class="row">${['IBAN','PHONE'].includes(c.field)&&S.tg.links[c.emp]?`<button class="btn" data-a="tgChg" data-id="${c.id}">Envoyer à Tugesto</button>`:'<span class="sub">À saisir à la main dans Tugesto</span>'}<button class="btn ghost" data-a="chgDone" data-id="${c.id}">Saisi dans Tugesto</button></span></li>`).join('')}</ul>`:'<p class="sub">Rien à reporter.</p>'}</section>`};
+const staff=()=>Object.values(S.emps).filter(e=>e.role!=='MANAGER');
+V.gDocs=()=>`<section class="card"><h1>Déposer des documents</h1><form data-f="docFor" class="row mt"><label class="f">Salarié<select name="emp">${staff().map(e=>`<option value="${e.id}">${esc(name(e.id))}</option>`).join('')}</select></label>
+  <label class="f">Type<select name="type">${Object.entries(DOC).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label class="f">Période (fiche de paie)<input type="month" name="p" value="${MONTH}"></label>
+  <label class="f">Fichiers<input type="file" name="file" multiple required accept="application/pdf,image/jpeg,image/png"></label><button class="btn">Déposer</button></form></section>
+  <section class="card"><h2>Derniers documents</h2>${docTable([...S.docs].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12),true)}</section>`;
+let teamMonth=MONTH,teamSel=null;
+V.gRegistre=()=>{const rows=staff().map(e=>{const t=monthTime(e.id,teamMonth);return{e,t,open:!!openEntry(e.id),manual:S.time.filter(x=>x.emp===e.id&&(x.src==='MANUAL'||x.voided)&&ds(new Date(x.start)).startsWith(teamMonth)).length}});
+  const sel=teamSel&&monthTime(teamSel,teamMonth);
+  return `<section class="card"><div class="between"><h1>Registre de l'équipe</h1></div>${monthNav(teamMonth,'teamMonth')}<div class="scroll"><table class="stack"><thead><tr><th>Salarié</th><th>Jours travaillés</th><th>Total</th><th>Corrections</th><th>En poste</th></tr></thead><tbody>${rows.map(r=>`<tr><td><button class="btn link" style="color:inherit" data-a="teamSel" data-id="${r.e.id}">${esc(r.e.last)}, ${esc(r.e.first)}</button></td><td>${Object.keys(r.t.days).length}</td><td>${hm(r.t.total)}</td><td>${r.manual||''}</td><td style="color:var(--go)">${r.open?'● oui':''}</td></tr>`).join('')}</tbody></table></div>
+  <p class="sub mt">Registre obligatoire (art. 34.9 du Estatuto de los Trabajadores), conservé 4 ans, exportable pour l'Inspection du travail.</p></section>
+  ${sel?`<section class="card"><h2>${esc(name(teamSel))}</h2>${timeTable(sel.days,sel.total,false)}</section>`:''}`};
+function recap(m){const first=m+'-01',d=pd(first);d.setMonth(d.getMonth()+1);d.setDate(0);const last=ds(d);
+  const rows=staff().map(e=>{const t=monthTime(e.id,m);const abs={};for(const l of S.leaves.filter(l=>l.emp===e.id&&l.status==='APPROVED'&&l.start<=last&&l.end>=first))abs[l.type]=(abs[l.type]||0)+workDays(l.start<first?first:l.start,l.end>last?last:l.end);
+   return{e,days:Object.keys(t.days).length,min:t.total,abs,exp:S.expenses.filter(x=>x.emp===e.id&&x.status==='APPROVED'&&(x.payroll===m||!x.payroll)).reduce((s,x)=>s+x.cents,0),chg:S.changes.filter(c=>c.emp===e.id&&c.status==='APPROVED'&&!c.reported).length}});
+  const todo=[['Absences à valider',S.leaves.filter(l=>l.status==='PENDING'&&l.start<=last&&l.end>=first).length,'gAbs'],['Notes de frais à valider',S.expenses.filter(x=>x.status==='PENDING'&&x.date<=last).length,'gFrais'],['Changements de données à valider',S.changes.filter(c=>c.status==='PENDING').length,'gDemandes'],
+   ['Absences à saisir dans Tugesto',S.leaves.filter(l=>((l.status==='APPROVED'&&!l.reported)||(l.status==='CANCELLED'&&l.reported))&&l.start<=last&&l.end>=first).length,'gAbs'],['Frais à saisir dans Tugesto',S.expenses.filter(x=>x.status==='APPROVED'&&!x.payroll).length,'gFrais'],['Changements à saisir dans Tugesto',rows.reduce((s,r)=>s+r.chg,0),'gDemandes']];
+  return{rows,todo,blocking:todo.reduce((s,t)=>s+t[1],0)}}
+let closeMonth=MONTH;
+V.gTugesto=()=>{const prev=(()=>{const d=pd(MONTH+'-01');d.setMonth(d.getMonth()-1);return ds(d).slice(0,7)})();
+  return `<section class="card"><h2>Connexion à l'API Tugesto</h2><p><span class="tag APPROVED">Connecté (démo)</span> Clé lecture/écriture enregistrée dans les secrets du serveur. Mois de paie en cours : ${MONTH}, dernier mois clôturé : ${prev}.</p>
+  <p class="sub mt">Rien ne part tout seul : le salarié demande, un manager valide, puis un gestionnaire clique sur « Envoyer à Tugesto » au lieu de ressaisir.</p></section>
+  <section class="card"><h2>Salariés liés</h2><p class="sub">Chaque salarié est lié à sa fiche Tugesto. La fiche qui a le même email ou le même nom est proposée.</p><ul class="list mt">${staff().map(e=>`<li><span>${esc(name(e.id))}</span><span class="row"><select data-tglink="${e.id}"><option value="">Non lié</option>${TG_WORKERS.map(w=>`<option value="${w.id}" ${S.tg.links[e.id]===w.id?'selected':''}>${w.n}</option>`).join('')}</select><button class="btn ghost" data-a="tgLink" data-id="${e.id}">Enregistrer</button></span></li>`).join('')}</ul></section>
+  <section class="card"><h2>Types d'absence</h2><p class="sub">Pour chaque type d'absence de l'espace, le type d'évènement du calendrier Tugesto à créer.</p><ul class="list mt">${Object.entries(LEAVE).map(([k,l])=>`<li><span>${l}</span><span class="row"><select data-tgmap="${k}"><option value="">Ne pas envoyer (à la main)</option>${TG_TYPES.map(x=>`<option ${S.tg.map[k]===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn ghost" data-a="tgMap" data-id="${k}">Enregistrer</button></span></li>`).join('')}</ul></section>
+  <section class="card"><h2>Fiches de paie</h2><p class="sub">Importe les fiches finalisées du mois dans les Documents de chaque salarié lié.</p><div class="row mt"><span>Mois ${prev}</span><button class="btn" data-a="tgPay" data-id="${prev}">Importer depuis Tugesto</button></div></section>
+  <section class="card"><h2>Derniers appels à l'API</h2>${S.tg.log.length?`<pre class="log">${S.tg.log.map(esc).join('\n')}</pre>`:'<p class="sub">Aucun appel pour l\'instant. Envoie une absence validée depuis « Valider les absences ».</p>'}
+  <p class="sub mt">Notes de frais : Tugesto n'a pas encore d'import ni d'API pour les frais (réponse de Tugesto du 16/12, transmis à leur informatique). Elles restent à saisir à la main.</p></section>`};
+V.gCloture=()=>{const R=recap(closeMonth);const c=S.closes[closeMonth];
+  return `<section class="card"><div class="between"><h1>Clôture du mois</h1></div>${monthNav(closeMonth,'closeMonth')}<p class="sub">Ce qu'il faut saisir dans Tugesto pour la paie du mois.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Salarié</th><th>Jours</th><th>Heures</th><th>Absences (jours ouvrés)</th><th class="num">Frais</th><th>Changements</th></tr></thead><tbody>${R.rows.map(r=>`<tr><td>${esc(r.e.last)}, ${esc(r.e.first)}</td><td>${r.days}</td><td>${hm(r.min)}</td><td>${Object.entries(r.abs).map(([k,v])=>`${LEAVE[k]} ${v}`).join(', ')}</td><td class="num">${r.exp?eur(r.exp):''}</td><td>${r.chg||''}</td></tr>`).join('')}</tbody></table></div></section>
+  <section class="card"><h2>À faire avant de clôturer</h2>${R.blocking?`<ul class="list">${R.todo.filter(t=>t[1]).map(([l,n,v])=>`<li><a href="#" data-a="go" data-v="${v}" style="color:var(--wait)">${l} : <b>${n}</b></a></li>`).join('')}</ul>`:'<p style="color:var(--go)">Tout est reporté.</p>'}
+  <div class="mt">${c?`<p class="sub">Mois clôturé par ${esc(S.emps[c.by].first)}, le ${new Date(c.at).toLocaleString('fr-FR')}.</p>`:`<button class="btn" data-a="close" ${R.blocking?'disabled':''}>Clôturer le mois</button>`}</div></section>`};
+
+/* ---------- navigation ---------- */
+const IC={compte:'<circle cx="10" cy="7" r="3.2"/><path d="M3.8 17c.8-3.2 3.3-5 6.2-5s5.4 1.8 6.2 5"/>',documents:'<path d="M5 2.8h6.5L15 6.3V17H5z"/><path d="M11.5 2.8v3.5H15"/>',registre:'<circle cx="10" cy="10" r="7"/><path d="M10 6v4.2l2.8 1.8"/>',
+ absences:'<circle cx="10" cy="10" r="3"/><path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M4.7 15.3L6 14M14 6l1.3-1.3"/>',frais:'<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 8h14M6.5 12h3"/>',
+ gestion:'<path d="M4 10.5l3.5 3.5L16 5.5"/>',chev:'<path d="M5 7.5l5 5 5-5"/>',plus:'<path d="M10 4v12M4 10h12"/>',cal:'<rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2.5v3M13 2.5v3"/>',lock:'<rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 016 0V9"/>',
+ team:'<circle cx="7.5" cy="7" r="2.6"/><circle cx="14" cy="8" r="2"/><path d="M2.8 16c.6-2.7 2.5-4.2 4.7-4.2s4.1 1.5 4.7 4.2M12.6 12.2c2 .1 3.6 1.4 4.1 3.8"/>',bank:'<path d="M3 8l7-4 7 4M4.5 8v7M8.5 8v7M11.5 8v7M15.5 8v7M3 16.5h14"/>',up:'<path d="M10 14V4M6 8l4-4 4 4M4 16.5h12"/>'};
+const svg=(k,c='')=>`<svg viewBox="0 0 20 20" class="${c}" aria-hidden="true">${IC[k]}</svg>`;
+const EMP_NAV=[['compte','Mon compte','compte'],['documents','Documents','documents'],['registre','Registre horaire','registre'],['absences','Absences','absences'],['frais','Notes de frais','frais']];
+const PAGE={compte:['Mon compte',''],documents:['Documents','Tes fiches de paie, ton contrat et les pièces que tu as déposées.'],registre:['Registre horaire','Pointe tes arrivées et tes départs, et consulte ton temps de travail du mois.'],
+ absences:['Absences','Gère tes demandes d\'absence et consulte ton solde de congés.',['Demander une absence','form[data-f=leave]']],frais:['Notes de frais','Déclare tes dépenses professionnelles et suis leur remboursement.',['Nouvelle dépense','form[data-f=expense]']],
+ gAbs:['Valider les absences','Demandes de ton équipe, report dans Tugesto et jours fériés.'],gFrais:['Valider les frais','Notes de frais de ton équipe et remboursements à saisir sur la paie.'],gDemandes:['Demandes','Changements de données personnelles demandés par les salariés.'],
+ gDocs:['Déposer des documents','Fiches de paie, contrats et certificats, pour un ou plusieurs salariés.'],gRegistre:["Registre de l'équipe",'Temps de travail du mois pour chaque salarié.'],gTugesto:['Lien Tugesto','Ce que l\'espace envoie à Tugesto par son API, et ce qui reste à saisir à la main.'],gCloture:['Clôture du mois','Tout ce qu\'il faut saisir dans Tugesto pour la paie du mois.']};
+const CICON=[[/Tugesto|API|Salariés liés/i,'gestion'],[/congé|absence/i,'absences'],[/frais|dépense|rembours/i,'frais'],[/registre|plage|pointage/i,'registre'],[/document/i,'documents'],[/férié/i,'cal'],[/clôtur|faire avant/i,'lock'],[/bancaire/i,'bank'],[/information|donnée|changement|demande/i,'compte'],[/équipe/i,'team'],[/déposer/i,'up']];
+function mgmt(){const r=me();if(!isReviewer(r))return null;const sc=scope(r);
+  const la=S.leaves.filter(l=>l.status==='PENDING'&&sc.includes(l.emp)).length,fx=S.expenses.filter(x=>x.status==='PENDING'&&sc.includes(x.emp)).length,ch=r.role==='MANAGER'?S.changes.filter(c=>c.status==='PENDING').length:0;
+  const items=[['gAbs','Valider les absences',la],['gFrais','Valider les frais',fx]];if(r.role==='MANAGER')items.push(['gDemandes','Demandes',ch],['gDocs','Déposer des documents'],['gRegistre',"Registre de l'équipe"],['gCloture','Clôture du mois'],['gTugesto','Lien Tugesto']);
+  return{items,n:la+fx+ch}}
+let menuOpen=true;
+function render(){
+  document.getElementById('who').innerHTML=[['ana','Ana, salariée'],['pablo','Pablo, son manager'],['laetitia','Claire, RH']].map(([id,l])=>`<button data-a="as" data-id="${id}" aria-pressed="${S.me===id}">${l}</button>`).join('');
+  const m=mgmt();if(!V[S.view]||(S.view.startsWith('g')&&!(m&&m.items.some(i=>i[0]===S.view))))S.view=me().role==='MANAGER'?'gCloture':'registre';
+  document.getElementById('nav').innerHTML=`<div class="logo"><i>G</i>Espace employé</div><div class="nav">${EMP_NAV.map(([v,l,k])=>`<a data-a="go" data-v="${v}" class="${S.view===v?'on':''}" href="#">${svg(k)}${l}</a>`).join('')}
+   ${m?`<button data-a="menu" class="${menuOpen?'open':''}" aria-expanded="${menuOpen}">${svg('gestion')}Gestion${m.n?`<span class="count">${m.n}</span>`:''}${svg('chev','chev')}</button>${menuOpen?`<div class="subnav">${m.items.map(([v,l,n])=>`<a href="#" data-a="go" data-v="${v}" class="${S.view===v?'on':''}">${l}${n?`<span class="count">${n}</span>`:''}</a>`).join('')}</div>`:''}`:''}</div>
+   <div class="org"><i>G</i><span>Galadrim España<small>${esc(name(S.me))}</small></span></div>`;
+  const f=S.flash;S.flash=null;const [title,sub,act]=PAGE[S.view];
+  let body=V[S.view]().replace(/<section class="card">\s*<h[12]>(.*?)<\/h[12]>/g,(_,t)=>{const k=(CICON.find(([re])=>re.test(t))||[0,'documents'])[1];return `<section class="card"><div class="ctitle"><span class="ico">${svg(k)}</span><h2>${t}</h2></div>`});
+  body=body.split(`<h1>${title}</h1>`).join('').replace(`<p class="sub">Ce qu'il faut saisir dans Tugesto pour la paie du mois.</p>`,'');
+  document.getElementById('app').innerHTML=`<div class="phead"><div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${act?`<button class="btn" data-a="jump" data-t="${act[1]}">${svg('plus')}${act[0]}</button>`:''}</div>`
+   +(f?`<div class="flash ${f.ok?'ok':'err'}">${esc(f.t)}</div>`:'')+`<div class="panel">${body}</div>`+tour();
+  save();
+}
+function tour(){const steps={ana:['Pointe ton arrivée dans <b>Registre horaire</b>, puis corrige une plage avec un motif.','Demande des congés dans <b>Absences</b> : le solde se met à jour.','Déclare une dépense dans <b>Notes de frais</b>, en repas ou en kilomètres.','Passe en <b>Pablo</b> pour valider.'],
+  pablo:['Pablo est le manager d\'Ana et de Lucía : il valide leurs absences et leurs frais dans <b>Gestion</b>.','Il ne peut pas valider ses propres demandes : elles vont aux RH.','Passe en <b>Claire</b> pour la partie RH.'],
+  laetitia:['Claire (RH) voit tout le monde et valide aussi les changements de données (IBAN, adresse…).','Elle dépose les fiches de paie, suit le registre de l\'équipe et coche ce qui a été saisi dans Tugesto.','La <b>Clôture du mois</b> liste ce qui reste à faire ; le bouton s\'active quand tout est reporté.']}[S.me];
+  return `<aside class="tour"><b>Pour tester</b><ol>${steps.map(s=>`<li>${s}</li>`).join('')}</ol><span class="sub">Tes actions sont gardées dans ce navigateur uniquement. « Réinitialiser la démo » remet les données de départ.</span></aside>`}
+
+/* ---------- actions ---------- */
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');
+    if(!b||b.tagName==='SELECT')return;const a=b.dataset.a,id=b.dataset.id;
+  if(b.tagName==='A')ev.preventDefault();
+  if(a==='as'){S.me=id;menuOpen=true;teamSel=null}
+  else if(a==='go'){S.view=b.dataset.v;window.scrollTo(0,0)}
+  else if(a==='menu'){menuOpen=!menuOpen}
+  else if(a==='jump'){const el=document.querySelector(b.dataset.t);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.querySelector('input,select')?.focus({preventScroll:true})}return}
+  else if(a==='month'){const v=b.dataset.v,d=pd(({regMonth,teamMonth,closeMonth})[v]+'-01');d.setMonth(d.getMonth()+ +b.dataset.d);const n=ds(d).slice(0,7);if(v==='regMonth')regMonth=n;else if(v==='teamMonth')teamMonth=n;else closeMonth=n}
+  else if(a==='punch'){const o=openEntry(S.me);if(o){o.end=Date.now();ok('Départ pointé à '+tm(o.end)+'.')}else{S.time.push({id:uid(),emp:S.me,start:Date.now(),end:null,src:'CLOCK'});ok('Arrivée pointée à '+tm(Date.now())+'.')}}
+  else if(a==='csv'||a==='dl'){ok(a==='csv'?'Dans l\'application, le registre se télécharge en CSV (séparateur « ; », lisible dans Excel).':'Dans l\'application, le fichier s\'ouvre par un lien privé valable 60 secondes.')}
+  else if(a==='cancelLeave'){S.leaves.find(l=>l.id===id).status='CANCELLED';ok('Demande annulée.')}
+  else if(a==='cancelExp'){S.expenses.find(x=>x.id===id).status='CANCELLED';ok('Note de frais retirée.')}
+  else if(a==='leaveDone'){const l=S.leaves.find(l=>l.id===id);l.reported=l.status==='APPROVED';ok('Noté comme reporté dans Tugesto.')}
+  else if(a==='tgLeave'){const l=S.leaves.find(l=>l.id===id);if(l.status==='CANCELLED'){tgLog(`DELETE /calendario-eventos/${l.tgEvent}  → 200`);l.reported=false;l.tgEvent=null;ok('Évènement retiré du calendrier Tugesto.')}else{const ev=S.tg.next++;tgLog(`POST /calendario-eventos  trabajador ${S.tg.links[l.emp]}, « ${S.tg.map[l.type]} », ${l.start} → ${l.end}  → 201 (id ${ev})`);l.reported=true;l.tgEvent=ev;ok(`Envoyé à Tugesto : évènement n° ${ev} créé dans le calendrier de paie.`)}}
+  else if(a==='tgChg'){const c=S.changes.find(c=>c.id===id);tgLog(`PUT /trabajadores/${S.tg.links[c.emp]}  ${c.field==='IBAN'?'iban':'telefono'}  → 200`);c.reported=true;ok('Envoyé à Tugesto : fiche salarié mise à jour.')}
+  else if(a==='tgLink'){const v=document.querySelector(`[data-tglink="${id}"]`).value;if(v)S.tg.links[id]=+v;else delete S.tg.links[id];ok('Lien enregistré.')}
+  else if(a==='tgMap'){const v=document.querySelector(`[data-tgmap="${id}"]`).value;if(v)S.tg.map[id]=v;else delete S.tg.map[id];ok('Correspondance enregistrée.')}
+  else if(a==='tgPay'){const m=id;let n=0,al=0;tgLog(`GET /nominas?mes_pago=${m}  → 200`);for(const e of Object.keys(S.tg.links)){if(S.docs.some(d=>d.emp===e&&d.type==='NOMINA'&&d.period===m)){al++;continue}tgLog(`GET /nominas/${7000+S.tg.links[e]}/pdf  → 200`);S.docs.push({id:uid(),emp:e,type:'NOMINA',period:m,name:`nomina_${m}.pdf`,by:S.me,date:TODAY});n++}
+    const un=staff().filter(e=>!S.tg.links[e.id]).map(e=>name(e.id));ok(`Fiches importées : ${n}. Déjà là : ${al}.${un.length?' Non liés : '+un.join(', ')+'.':''}`)}
+  else if(a==='chgDone'){S.changes.find(c=>c.id===id).reported=true;ok('Noté comme saisi dans Tugesto.')}
+  else if(a==='delHol'){S.holidays=S.holidays.filter(h=>h.date!==b.dataset.d);refreshPending();ok('Jour férié retiré.')}
+  else if(a==='teamSel'){teamSel=id}
+  else if(a==='close'){S.closes[closeMonth]={by:S.me,at:Date.now()};ok('Mois clôturé.')}
+  else return;
+  render()});
+document.addEventListener('change',ev=>{if(ev.target.dataset.a==='cat'){expCat=ev.target.value;const keep=new FormData(ev.target.form);render();const f=document.querySelector('form[data-f=expense]');if(f){f.d.value=keep.get('d');f.desc.value=keep.get('desc')||''}}});
+function refreshPending(){S.leaves.filter(l=>l.status==='PENDING').forEach(l=>l.days=workDays(l.start,l.end))}
+document.addEventListener('submit',ev=>{const f=ev.target;if(!f.dataset.f)return;ev.preventDefault();const fd=new FormData(f);const g=k=>String(fd.get(k)??'').trim();const u=me();
+  const sub=ev.submitter;
+  switch(f.dataset.f){
+   case 'change':{const v=g('v');if(f.dataset.field==='IBAN'&&!/^ES\d{22}$/.test(v.replace(/\s/g,'').toUpperCase())){err('IBAN invalide (format ES + 22 chiffres).');break}
+     S.changes.push({id:uid(),emp:u.id,field:f.dataset.field,old:u[f.dataset.field],value:f.dataset.field==='IBAN'?v.replace(/\s/g,'').toUpperCase():v,status:'PENDING'});ok('Demande envoyée. Les RH la valideront.');break}
+   case 'docMine':case 'docFor':{const files=[...f.file.files];const bad=files.find(x=>!/\.(pdf|jpe?g|png)$/i.test(x.name)||x.size>10*1024*1024);if(bad){err(`${bad.name} : seuls les PDF, JPG ou PNG de 10 Mo maximum sont acceptés.`);break}
+     const emp=f.dataset.f==='docFor'?g('emp'):u.id,type=g('type');if(type==='NOMINA'&&!g('p')){err('Indique la période de la fiche de paie.');break}
+     files.forEach(x=>S.docs.push({id:uid(),emp,type,period:type==='NOMINA'?g('p'):'',name:x.name,by:u.id,date:TODAY}));ok(files.length>1?`${files.length} documents déposés.`:'Document déposé.');break}
+   case 'entry':{const day=g('day'),s=at(day,g('s'));let e=at(day,g('e'));if(g('r').length<3){err('Indique le motif.');break}
+     if(e===s){err('Le départ doit être après l\'arrivée.');break}if(e<s)e+=86400000;if((e-s)/60000>14*60){err('Une plage ne peut pas dépasser 14 heures.');break}
+     if(e>Date.now()+60000){err('Impossible d\'enregistrer une plage dans le futur.');break}if(Date.now()-s>31*86400000){err('Plus de 31 jours : demande la correction aux RH.');break}
+     const old=f.dataset.id&&S.time.find(t=>t.id===f.dataset.id);if(S.time.some(t=>t.emp===u.id&&!t.voided&&t!==old&&t.start<e&&(t.end??Date.now())>s)){err('Chevauche une autre plage.');break}
+     if(old){old.voided=true;old.voidReason=g('r')}S.time.push({id:uid(),emp:u.id,start:s,end:e,src:'MANUAL',reason:g('r')});ok(old?'Plage corrigée. L\'originale reste visible, annulée.':'Plage ajoutée.');break}
+   case 'void':{const t=S.time.find(t=>t.id===f.dataset.id);t.voided=true;t.voidReason=g('r');ok('Plage annulée. Elle reste dans le registre.');break}
+   case 'leave':{const type=g('type'),s=g('s'),e=g('e');if(e<s){err('La date de fin est avant la date de début.');break}if(s.slice(0,4)!==e.slice(0,4)){err('Une demande ne peut pas chevaucher deux années : fais-en deux.');break}
+     if(type==='VACACIONES'&&s<TODAY){err('Des congés ne peuvent pas commencer dans le passé.');break}const days=workDays(s,e);if(!days){err('Aucun jour ouvré sur cette période.');break}
+     if(S.leaves.some(l=>l.emp===u.id&&['PENDING','APPROVED'].includes(l.status)&&l.start<=e&&l.end>=s)){err('Tu as déjà une absence à ces dates.');break}
+     if(type==='VACACIONES'&&s.startsWith(YEAR)&&balance(u.id).rest<days){err(`Il ne te reste que ${balance(u.id).rest} jours de congés.`);break}
+     S.leaves.push({id:uid(),emp:u.id,type,start:s,end:e,days,comment:g('c'),status:'PENDING'});ok(`Demande envoyée (${days} jours ouvrés). ${u.manager?name(u.manager)+' ou les RH':'Les RH'} la valideront.`);break}
+   case 'expense':{const cat=g('cat');let cents,km=null;if(cat==='KILOMETRAJE'){km=+g('km');if(!(km>0&&km<=2000&&Number.isInteger(km))){err('Nombre de kilomètres invalide.');break}cents=km*KM}
+     else{const v=g('amt').replace(/\s|€/g,'').replace(',','.');if(!/^\d+(\.\d{1,2})?$/.test(v)||+v<=0||+v>5000){err('Montant invalide (5 000 € maximum).');break}cents=Math.round(+v*100)}
+     const file=f.file?.files[0];if(cat!=='KILOMETRAJE'&&(!file||!/\.(pdf|jpe?g|png)$/i.test(file.name))){err('Joins un justificatif PDF, JPG ou PNG.');break}
+     const d=g('d');if(d>TODAY){err('La date ne peut pas être dans le futur.');break}if(pd(TODAY)-pd(d)>90*86400000){err('Plus de 90 jours : vois avec les RH.');break}
+     S.expenses.push({id:uid(),emp:u.id,date:d,cat,desc:g('desc'),cents,km,receipt:file?.name,status:'PENDING'});ok('Note de frais envoyée ('+eur(cents)+').');break}
+   case 'review':{const k=f.dataset.k,okd=sub?.value==='ok',note=g('n');const item=(k==='leave'?S.leaves:k==='exp'?S.expenses:S.changes).find(x=>x.id===f.dataset.id);
+     if(!okd&&!note){err('Indique le motif du refus.');break}item.status=okd?'APPROVED':'REJECTED';item.reviewer=u.id;item.note=note;
+     if(k==='chg'&&okd)S.emps[item.emp][item.field]=item.value;ok(okd?'Validé.':'Refusé, avec ta note.');break}
+   case 'paid':{const m=g('m');S.expenses.filter(x=>x.emp===f.dataset.emp&&x.status==='APPROVED'&&!x.payroll).forEach(x=>x.payroll=m);ok(`Frais notés comme remboursés sur la paie de ${m}.`);break}
+   case 'hol':{if(!g('d')||!g('n'))break;S.holidays=S.holidays.filter(h=>h.date!==g('d'));S.holidays.push({date:g('d'),name:g('n')});refreshPending();ok('Jour férié ajouté. Les demandes en attente sont recalculées.');break}
+  }
+  render()});
+document.getElementById('reset').addEventListener('click',()=>{try{localStorage.removeItem(KEY)}catch{}S=seed();regMonth=teamMonth=closeMonth=MONTH;teamSel=null;ok('Démo réinitialisée.');render()});
+setInterval(()=>{const c=document.getElementById('clock');if(c)c.textContent=tm(Date.now())},10000);
+render();
+}
+</script>
+</body>
+</html>
