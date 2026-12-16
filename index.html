@@ -162,14 +162,14 @@ function seed(){
   S.leaves.forEach(l=>l.days=workDays(l.start,l.end,S));
   return S;
 }
-function tgSeed(){return{links:{ana:101,lucia:102},map:{VACACIONES:'Vacaciones',BAJA_MEDICA:'Enfermedad común'},expMap:{COMIDA:'Dietas',KILOMETRAJE:'Kilometraje exento'},items:{},log:[],next:9001}}
+function tgSeed(){return{links:{ana:101,lucia:102},map:{VACACIONES:'Vacaciones',BAJA_MEDICA:'Enfermedad común'},expMap:{COMIDA:'Dietas',KILOMETRAJE:'Kilometraje exento'},items:{},extra:[{w:102,tipo:'Enfermedad común',start:addDays(TODAY,-20),end:addDays(TODAY,-18)}],log:[],next:9001}}
 // Fiches Tugesto fictives : ce que renverrait GET /trabajadores
 const TG_WORKERS=[{id:101,n:'GARCÍA, ANA'},{id:102,n:'MARTÍN, LUCÍA'},{id:103,n:'RUIZ, PABLO'}];
 const TG_TYPES=['Vacaciones','Enfermedad común','Accidente no laboral','Días de libre disposición','Permiso parental retribuido','Absentismo'];
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!S||!S.emps)S=seed();
-if(!S.tg)S.tg=tgSeed();if(!S.tg.expMap){S.tg.expMap=tgSeed().expMap;S.tg.items={}}
+if(!S.tg)S.tg=tgSeed();if(!S.tg.expMap){S.tg.expMap=tgSeed().expMap;S.tg.items={}}if(!S.tg.extra)S.tg.extra=tgSeed().extra;
 const tgLog=(line)=>{S.tg.log.unshift(tm(Date.now())+'  '+line);S.tg.log=S.tg.log.slice(0,12)};
 const TG_CONCEPTS=['Gasto','Dietas','Kilometraje exento','Plus transporte exento'];
 /* Envoi automatique d'une absence validée (ou retrait si annulée) : renvoie un texte pour le message. */
@@ -183,7 +183,7 @@ function tgAutoExpenses(emp){const w=S.tg.links[emp];if(!w)return '';let out='';
   for(const [c,cents] of Object.entries(tot)){const k=emp+'|'+c,it=S.tg.items[k];if(it&&it.cents===cents)continue;
     if(it)tgLog(`PUT /trabajadores/${w}/conceptos-salariales/${it.id}  « ${c} » valor ${(cents/100).toFixed(2)}  → 200`);
     else{const id=S.tg.next++;tgLog(`POST /trabajadores/${w}/conceptos-salariales  « ${c} » valor ${(cents/100).toFixed(2)}, mensuel  → 201 (id ${id})`);S.tg.items[k]={id}}
-    S.tg.items[k].cents=cents;out=` Envoyé à Tugesto : « ${c} » = ${eur(cents)} sur la paie de ${MONTH}.`}
+    S.tg.items[k].cents=cents;S.tg.items[k].month=MONTH;out=` Envoyé à Tugesto : « ${c} » = ${eur(cents)} sur la paie de ${MONTH}.`}
   return out}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 
@@ -295,6 +295,20 @@ V.gTugesto=()=>{const prev=(()=>{const d=pd(MONTH+'-01');d.setMonth(d.getMonth()
   <section class="card"><h2>Notes de frais</h2><p class="sub">Tugesto n'a pas de module de frais dans l'API : le remboursement passe par un élément de salaire de la fiche du salarié. À chaque validation, l'espace y met le total du mois de paie en cours, et le remet à zéro quand le mois change. Sans élément, le type reste à saisir à la main.</p><p class="sub mt" style="background:#fff7e6;padding:8px;border-radius:6px">À vérifier avec l'asesoría : comment la paie traite chaque élément. « Gasto » est compté dans le brut par défaut (cotisations et impôt).</p><ul class="list mt">${Object.entries(CAT).map(([k,l])=>`<li><span>${l}</span><span class="row"><select data-tgexp="${k}"><option value="">Ne pas envoyer (à la main)</option>${TG_CONCEPTS.map(x=>`<option ${S.tg.expMap[k]===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn ghost" data-a="tgExp" data-id="${k}">Enregistrer</button></span></li>`).join('')}</ul></section>
   <section class="card"><h2>Derniers appels à l'API</h2>${S.tg.log.length?`<pre class="log">${S.tg.log.map(esc).join('\n')}</pre>`:'<p class="sub">Aucun appel pour l\'instant. Valide une absence ou une note de frais.</p>'}
 </section>`};
+V.gAnom=()=>{const A=[];const add=(sev,who,txt,go)=>A.push({sev,who,txt,go});const fr=x=>dayLabel(x);
+  const wName=id=>TG_WORKERS.find(w=>w.id===id)?.n||'#'+id;const linked=new Set(Object.values(S.tg.links));
+  for(const e of staff())if(!S.tg.links[e.id])add(1,name(e.id),'Salarié sans fiche Tugesto liée : rien ne lui est envoyé.','gTugesto');
+  for(const w of TG_WORKERS)if(!linked.has(w.id))add(2,w.n,`Actif dans Tugesto (#${w.id}) mais lié à personne dans l'espace.`,'gTugesto');
+  for(const l of S.leaves){if(!S.tg.links[l.emp])continue;
+    if(l.status==='APPROVED'&&!l.reported&&S.tg.map[l.type])add(0,name(l.emp),`${LEAVE[l.type]} du ${fr(l.start)} au ${fr(l.end)} validée dans l'espace mais absente de Tugesto.`,'gAbs');
+    if(l.status==='CANCELLED'&&l.reported)add(0,name(l.emp),`${LEAVE[l.type]} du ${fr(l.start)} au ${fr(l.end)} annulée dans l'espace mais toujours dans Tugesto.`,'gAbs')}
+  for(const x of (S.tg.extra||[])){const emp=Object.keys(S.tg.links).find(k=>S.tg.links[k]===x.w);if(!emp)continue;
+    if(!S.leaves.some(l=>l.emp===emp&&l.status==='APPROVED'&&l.start<=x.end&&l.end>=x.start))add(1,name(emp),`« ${x.tipo} » du ${fr(x.start)} au ${fr(x.end)} dans Tugesto, sans absence dans l'espace.`)}
+  for(const [k,it] of Object.entries(S.tg.items||{}))if(it.month&&it.month<MONTH&&it.cents>0)add(0,name(k.split('|')[0]),`Frais de la paie de ${it.month} encore chargés dans Tugesto : ils seraient repayés.`,'gTugesto');
+  A.sort((a,b)=>a.sev-b.sev);const SEV=['<span class="tag REJECTED">À corriger</span>','<span class="tag PENDING">À vérifier</span>','<span class="tag">Info</span>'];
+  return `<section class="card"><h2>Comparaison avec Tugesto</h2><p class="sub">Lecture seule : absences de l'année dans les deux sens, envois en échec, salariés non liés, frais et données de fiche (valeurs masquées). Rien n'est corrigé automatiquement. Vérifié à ${tm(Date.now())}.</p>
+  ${A.length?`<ul class="list mt">${A.map(a=>`<li><span>${SEV[a.sev]} <b>${esc(a.who)}</b> · ${esc(a.txt)}</span>${a.go?`<button class="btn link" data-a="go" data-v="${a.go}">Ouvrir</button>`:''}</li>`).join('')}</ul>`:'<p class="mt"><span class="tag APPROVED">Aucune anomalie</span> L\'espace et Tugesto concordent.</p>'}
+  <p class="sub mt">Non comparés : l'adresse (texte libre dans l'espace, découpée en champs dans Tugesto) et les documents.</p></section>`};
 V.gCloture=()=>{const R=recap(closeMonth);const c=S.closes[closeMonth];
   return `<section class="card"><div class="between"><h1>Clôture du mois</h1></div>${monthNav(closeMonth,'closeMonth')}<p class="sub">Ce qu'il faut saisir dans Tugesto pour la paie du mois.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Salarié</th><th>Jours</th><th>Heures</th><th>Absences (jours ouvrés)</th><th class="num">Frais</th><th>Changements</th></tr></thead><tbody>${R.rows.map(r=>`<tr><td>${esc(r.e.last)}, ${esc(r.e.first)}</td><td>${r.days}</td><td>${hm(r.min)}</td><td>${Object.entries(r.abs).map(([k,v])=>`${LEAVE[k]} ${v}`).join(', ')}</td><td class="num">${r.exp?eur(r.exp):''}</td><td>${r.chg||''}</td></tr>`).join('')}</tbody></table></div></section>
@@ -311,11 +325,11 @@ const EMP_NAV=[['compte','Mon compte','compte'],['documents','Documents','docume
 const PAGE={compte:['Mon compte',''],documents:['Documents','Tes fiches de paie, ton contrat et les pièces que tu as déposées.'],registre:['Registre horaire','Pointe tes arrivées et tes départs, et consulte ton temps de travail du mois.'],
  absences:['Absences','Gère tes demandes d\'absence et consulte ton solde de congés.',['Demander une absence','form[data-f=leave]']],frais:['Notes de frais','Déclare tes dépenses professionnelles et suis leur remboursement.',['Nouvelle dépense','form[data-f=expense]']],
  gAbs:['Valider les absences','Demandes de ton équipe, report dans Tugesto et jours fériés.'],gFrais:['Valider les frais','Notes de frais de ton équipe et remboursements à saisir sur la paie.'],gDemandes:['Demandes','Changements de données personnelles demandés par les salariés.'],
- gDocs:['Déposer des documents','Fiches de paie, contrats et certificats, pour un ou plusieurs salariés.'],gRegistre:["Registre de l'équipe",'Temps de travail du mois pour chaque salarié.'],gTugesto:['Lien Tugesto','Ce que l\'espace envoie à Tugesto par son API, et ce qui reste à saisir à la main.'],gCloture:['Clôture du mois','Tout ce qu\'il faut saisir dans Tugesto pour la paie du mois.']};
+ gDocs:['Déposer des documents','Fiches de paie, contrats et certificats, pour un ou plusieurs salariés.'],gRegistre:["Registre de l'équipe",'Temps de travail du mois pour chaque salarié.'],gAnom:['Anomalies Tugesto','Écarts entre l\'espace et Tugesto, en lecture seule. Visible seulement par les gestionnaires.'],gTugesto:['Lien Tugesto','Ce que l\'espace envoie à Tugesto par son API, et ce qui reste à saisir à la main.'],gCloture:['Clôture du mois','Tout ce qu\'il faut saisir dans Tugesto pour la paie du mois.']};
 const CICON=[[/Tugesto|API|Salariés liés/i,'gestion'],[/congé|absence/i,'absences'],[/frais|dépense|rembours/i,'frais'],[/registre|plage|pointage/i,'registre'],[/document/i,'documents'],[/férié/i,'cal'],[/clôtur|faire avant/i,'lock'],[/bancaire/i,'bank'],[/information|donnée|changement|demande/i,'compte'],[/équipe/i,'team'],[/déposer/i,'up']];
 function mgmt(){const r=me();if(!isReviewer(r))return null;const sc=scope(r);
   const la=S.leaves.filter(l=>l.status==='PENDING'&&sc.includes(l.emp)).length,fx=S.expenses.filter(x=>x.status==='PENDING'&&sc.includes(x.emp)).length,ch=r.role==='MANAGER'?S.changes.filter(c=>c.status==='PENDING').length:0;
-  const items=[['gAbs','Valider les absences',la],['gFrais','Valider les frais',fx]];if(r.role==='MANAGER')items.push(['gDemandes','Demandes',ch],['gDocs','Déposer des documents'],['gRegistre',"Registre de l'équipe"],['gCloture','Clôture du mois'],['gTugesto','Lien Tugesto']);
+  const items=[['gAbs','Valider les absences',la],['gFrais','Valider les frais',fx]];if(r.role==='MANAGER')items.push(['gDemandes','Demandes',ch],['gDocs','Déposer des documents'],['gRegistre',"Registre de l'équipe"],['gCloture','Clôture du mois'],['gTugesto','Lien Tugesto'],['gAnom','Anomalies Tugesto']);
   return{items,n:la+fx+ch}}
 let menuOpen=true;
 function render(){
