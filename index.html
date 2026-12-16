@@ -162,15 +162,29 @@ function seed(){
   S.leaves.forEach(l=>l.days=workDays(l.start,l.end,S));
   return S;
 }
-function tgSeed(){return{links:{ana:101,lucia:102},map:{VACACIONES:'Vacaciones',BAJA_MEDICA:'Enfermedad común'},log:[],next:9001}}
+function tgSeed(){return{links:{ana:101,lucia:102},map:{VACACIONES:'Vacaciones',BAJA_MEDICA:'Enfermedad común'},expMap:{COMIDA:'Dietas',KILOMETRAJE:'Kilometraje exento'},items:{},log:[],next:9001}}
 // Fiches Tugesto fictives : ce que renverrait GET /trabajadores
 const TG_WORKERS=[{id:101,n:'GARCÍA, ANA'},{id:102,n:'MARTÍN, LUCÍA'},{id:103,n:'RUIZ, PABLO'}];
 const TG_TYPES=['Vacaciones','Enfermedad común','Accidente no laboral','Días de libre disposición','Permiso parental retribuido','Absentismo'];
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!S||!S.emps)S=seed();
-if(!S.tg)S.tg=tgSeed();
+if(!S.tg)S.tg=tgSeed();if(!S.tg.expMap){S.tg.expMap=tgSeed().expMap;S.tg.items={}}
 const tgLog=(line)=>{S.tg.log.unshift(tm(Date.now())+'  '+line);S.tg.log=S.tg.log.slice(0,12)};
+const TG_CONCEPTS=['Gasto','Dietas','Kilometraje exento','Plus transporte exento'];
+/* Envoi automatique d'une absence validée (ou retrait si annulée) : renvoie un texte pour le message. */
+function tgAutoLeave(l){if(l.status==='CANCELLED'){if(!l.tgEvent)return '';tgLog(`DELETE /calendario-eventos/${l.tgEvent}  → 200`);l.reported=false;l.tgEvent=null;return ' Retirée du calendrier Tugesto.'}
+  if(!S.tg.links[l.emp]||!S.tg.map[l.type])return ' À reporter à la main dans Tugesto (salarié non lié ou type non relié).';
+  const ev=S.tg.next++;tgLog(`POST /calendario-eventos  trabajador ${S.tg.links[l.emp]}, « ${S.tg.map[l.type]} », ${l.start} → ${l.end}  → 201 (id ${ev})`);l.reported=true;l.tgEvent=ev;return ` Envoyée à Tugesto (évènement n° ${ev}).`}
+/* Frais validés : total du mois posé sur l'élément de salaire choisi pour le type. */
+function tgAutoExpenses(emp){const w=S.tg.links[emp];if(!w)return '';let out='';
+  for(const x of S.expenses.filter(x=>x.emp===emp&&x.status==='APPROVED'&&!x.payroll&&S.tg.expMap[x.cat])){x.payroll=MONTH;x.tgConcept=S.tg.expMap[x.cat]}
+  const tot={};for(const x of S.expenses.filter(x=>x.emp===emp&&x.payroll===MONTH&&x.tgConcept))tot[x.tgConcept]=(tot[x.tgConcept]||0)+x.cents;
+  for(const [c,cents] of Object.entries(tot)){const k=emp+'|'+c,it=S.tg.items[k];if(it&&it.cents===cents)continue;
+    if(it)tgLog(`PUT /trabajadores/${w}/conceptos-salariales/${it.id}  « ${c} » valor ${(cents/100).toFixed(2)}  → 200`);
+    else{const id=S.tg.next++;tgLog(`POST /trabajadores/${w}/conceptos-salariales  « ${c} » valor ${(cents/100).toFixed(2)}, mensuel  → 201 (id ${id})`);S.tg.items[k]={id}}
+    S.tg.items[k].cents=cents;out=` Envoyé à Tugesto : « ${c} » = ${eur(cents)} sur la paie de ${MONTH}.`}
+  return out}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 
 function workDays(a,b,st=S){const hol=new Set(st.holidays.map(h=>h.date));let n=0;for(let d=pd(a);ds(d)<=b;d.setDate(d.getDate()+1)){if(d.getDay()%6&&!hol.has(ds(d)))n++}return n}
@@ -274,12 +288,13 @@ function recap(m){const first=m+'-01',d=pd(first);d.setMonth(d.getMonth()+1);d.s
 let closeMonth=MONTH;
 V.gTugesto=()=>{const prev=(()=>{const d=pd(MONTH+'-01');d.setMonth(d.getMonth()-1);return ds(d).slice(0,7)})();
   return `<section class="card"><h2>Connexion à l'API Tugesto</h2><p><span class="tag APPROVED">Connecté (démo)</span> Clé lecture/écriture enregistrée dans les secrets du serveur. Mois de paie en cours : ${MONTH}, dernier mois clôturé : ${prev}.</p>
-  <p class="sub mt">Rien ne part tout seul : le salarié demande, un manager valide, puis un gestionnaire clique sur « Envoyer à Tugesto » au lieu de ressaisir.</p></section>
+  <p class="sub mt">Absences et frais partent tout seuls dès la validation. Si un envoi échoue (Tugesto indisponible, salarié non lié), il reste dans « À reporter dans Tugesto » avec la raison, pour le relancer ou le saisir à la main.</p></section>
   <section class="card"><h2>Salariés liés</h2><p class="sub">Chaque salarié est lié à sa fiche Tugesto. La fiche qui a le même email ou le même nom est proposée.</p><ul class="list mt">${staff().map(e=>`<li><span>${esc(name(e.id))}</span><span class="row"><select data-tglink="${e.id}"><option value="">Non lié</option>${TG_WORKERS.map(w=>`<option value="${w.id}" ${S.tg.links[e.id]===w.id?'selected':''}>${w.n}</option>`).join('')}</select><button class="btn ghost" data-a="tgLink" data-id="${e.id}">Enregistrer</button></span></li>`).join('')}</ul></section>
   <section class="card"><h2>Types d'absence</h2><p class="sub">Pour chaque type d'absence de l'espace, le type d'évènement du calendrier Tugesto à créer.</p><ul class="list mt">${Object.entries(LEAVE).map(([k,l])=>`<li><span>${l}</span><span class="row"><select data-tgmap="${k}"><option value="">Ne pas envoyer (à la main)</option>${TG_TYPES.map(x=>`<option ${S.tg.map[k]===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn ghost" data-a="tgMap" data-id="${k}">Enregistrer</button></span></li>`).join('')}</ul></section>
   <section class="card"><h2>Fiches de paie</h2><p class="sub">Importe les fiches finalisées du mois dans les Documents de chaque salarié lié.</p><div class="row mt"><span>Mois ${prev}</span><button class="btn" data-a="tgPay" data-id="${prev}">Importer depuis Tugesto</button></div></section>
-  <section class="card"><h2>Derniers appels à l'API</h2>${S.tg.log.length?`<pre class="log">${S.tg.log.map(esc).join('\n')}</pre>`:'<p class="sub">Aucun appel pour l\'instant. Envoie une absence validée depuis « Valider les absences ».</p>'}
-  <p class="sub mt">Notes de frais : Tugesto n'a pas encore d'import ni d'API pour les frais (réponse de Tugesto du 16/12, transmis à leur informatique). Elles restent à saisir à la main.</p></section>`};
+  <section class="card"><h2>Notes de frais</h2><p class="sub">Tugesto n'a pas de module de frais dans l'API : le remboursement passe par un élément de salaire de la fiche du salarié. À chaque validation, l'espace y met le total du mois de paie en cours, et le remet à zéro quand le mois change. Sans élément, le type reste à saisir à la main.</p><p class="sub mt" style="background:#fff7e6;padding:8px;border-radius:6px">À vérifier avec l'asesoría : comment la paie traite chaque élément. « Gasto » est compté dans le brut par défaut (cotisations et impôt).</p><ul class="list mt">${Object.entries(CAT).map(([k,l])=>`<li><span>${l}</span><span class="row"><select data-tgexp="${k}"><option value="">Ne pas envoyer (à la main)</option>${TG_CONCEPTS.map(x=>`<option ${S.tg.expMap[k]===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn ghost" data-a="tgExp" data-id="${k}">Enregistrer</button></span></li>`).join('')}</ul></section>
+  <section class="card"><h2>Derniers appels à l'API</h2>${S.tg.log.length?`<pre class="log">${S.tg.log.map(esc).join('\n')}</pre>`:'<p class="sub">Aucun appel pour l\'instant. Valide une absence ou une note de frais.</p>'}
+</section>`};
 V.gCloture=()=>{const R=recap(closeMonth);const c=S.closes[closeMonth];
   return `<section class="card"><div class="between"><h1>Clôture du mois</h1></div>${monthNav(closeMonth,'closeMonth')}<p class="sub">Ce qu'il faut saisir dans Tugesto pour la paie du mois.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Salarié</th><th>Jours</th><th>Heures</th><th>Absences (jours ouvrés)</th><th class="num">Frais</th><th>Changements</th></tr></thead><tbody>${R.rows.map(r=>`<tr><td>${esc(r.e.last)}, ${esc(r.e.first)}</td><td>${r.days}</td><td>${hm(r.min)}</td><td>${Object.entries(r.abs).map(([k,v])=>`${LEAVE[k]} ${v}`).join(', ')}</td><td class="num">${r.exp?eur(r.exp):''}</td><td>${r.chg||''}</td></tr>`).join('')}</tbody></table></div></section>
@@ -332,12 +347,13 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');
   else if(a==='month'){const v=b.dataset.v,d=pd(({regMonth,teamMonth,closeMonth})[v]+'-01');d.setMonth(d.getMonth()+ +b.dataset.d);const n=ds(d).slice(0,7);if(v==='regMonth')regMonth=n;else if(v==='teamMonth')teamMonth=n;else closeMonth=n}
   else if(a==='punch'){const o=openEntry(S.me);if(o){o.end=Date.now();ok('Départ pointé à '+tm(o.end)+'.')}else{S.time.push({id:uid(),emp:S.me,start:Date.now(),end:null,src:'CLOCK'});ok('Arrivée pointée à '+tm(Date.now())+'.')}}
   else if(a==='csv'||a==='dl'){ok(a==='csv'?'Dans l\'application, le registre se télécharge en CSV (séparateur « ; », lisible dans Excel).':'Dans l\'application, le fichier s\'ouvre par un lien privé valable 60 secondes.')}
-  else if(a==='cancelLeave'){S.leaves.find(l=>l.id===id).status='CANCELLED';ok('Demande annulée.')}
+  else if(a==='cancelLeave'){const l=S.leaves.find(l=>l.id===id);l.status='CANCELLED';ok('Demande annulée.'+tgAutoLeave(l))}
   else if(a==='cancelExp'){S.expenses.find(x=>x.id===id).status='CANCELLED';ok('Note de frais retirée.')}
   else if(a==='leaveDone'){const l=S.leaves.find(l=>l.id===id);l.reported=l.status==='APPROVED';ok('Noté comme reporté dans Tugesto.')}
   else if(a==='tgLeave'){const l=S.leaves.find(l=>l.id===id);if(l.status==='CANCELLED'){tgLog(`DELETE /calendario-eventos/${l.tgEvent}  → 200`);l.reported=false;l.tgEvent=null;ok('Évènement retiré du calendrier Tugesto.')}else{const ev=S.tg.next++;tgLog(`POST /calendario-eventos  trabajador ${S.tg.links[l.emp]}, « ${S.tg.map[l.type]} », ${l.start} → ${l.end}  → 201 (id ${ev})`);l.reported=true;l.tgEvent=ev;ok(`Envoyé à Tugesto : évènement n° ${ev} créé dans le calendrier de paie.`)}}
   else if(a==='tgChg'){const c=S.changes.find(c=>c.id===id);tgLog(`PUT /trabajadores/${S.tg.links[c.emp]}  ${c.field==='IBAN'?'iban':'telefono'}  → 200`);c.reported=true;ok('Envoyé à Tugesto : fiche salarié mise à jour.')}
   else if(a==='tgLink'){const v=document.querySelector(`[data-tglink="${id}"]`).value;if(v)S.tg.links[id]=+v;else delete S.tg.links[id];ok('Lien enregistré.')}
+  else if(a==='tgExp'){const v=document.querySelector(`[data-tgexp="${id}"]`).value;if(v)S.tg.expMap[id]=v;else delete S.tg.expMap[id];ok('Élément de salaire enregistré.')}
   else if(a==='tgMap'){const v=document.querySelector(`[data-tgmap="${id}"]`).value;if(v)S.tg.map[id]=v;else delete S.tg.map[id];ok('Correspondance enregistrée.')}
   else if(a==='tgPay'){const m=id;let n=0,al=0;tgLog(`GET /nominas?mes_pago=${m}  → 200`);for(const e of Object.keys(S.tg.links)){if(S.docs.some(d=>d.emp===e&&d.type==='NOMINA'&&d.period===m)){al++;continue}tgLog(`GET /nominas/${7000+S.tg.links[e]}/pdf  → 200`);S.docs.push({id:uid(),emp:e,type:'NOMINA',period:m,name:`nomina_${m}.pdf`,by:S.me,date:TODAY});n++}
     const un=staff().filter(e=>!S.tg.links[e.id]).map(e=>name(e.id));ok(`Fiches importées : ${n}. Déjà là : ${al}.${un.length?' Non liés : '+un.join(', ')+'.':''}`)}
@@ -367,7 +383,7 @@ document.addEventListener('submit',ev=>{const f=ev.target;if(!f.dataset.f)return
      if(type==='VACACIONES'&&s<TODAY){err('Des congés ne peuvent pas commencer dans le passé.');break}const days=workDays(s,e);if(!days){err('Aucun jour ouvré sur cette période.');break}
      if(S.leaves.some(l=>l.emp===u.id&&['PENDING','APPROVED'].includes(l.status)&&l.start<=e&&l.end>=s)){err('Tu as déjà une absence à ces dates.');break}
      if(type==='VACACIONES'&&s.startsWith(YEAR)&&balance(u.id).rest<days){err(`Il ne te reste que ${balance(u.id).rest} jours de congés.`);break}
-     if(type==='VACACIONES'&&S.autoVac){S.leaves.push({id:uid(),emp:u.id,type,start:s,end:e,days,comment:g('c'),status:'APPROVED',note:'Validation automatique'});ok(`Congés validés automatiquement (${days} jours ouvrés).`);break}
+     if(type==='VACACIONES'&&S.autoVac){const l={id:uid(),emp:u.id,type,start:s,end:e,days,comment:g('c'),status:'APPROVED',note:'Validation automatique'};S.leaves.push(l);ok(`Congés validés automatiquement (${days} jours ouvrés).${tgAutoLeave(l)}`);break}
      S.leaves.push({id:uid(),emp:u.id,type,start:s,end:e,days,comment:g('c'),status:'PENDING'});ok(`Demande envoyée (${days} jours ouvrés). ${u.manager?name(u.manager)+' ou les RH':'Les RH'} la valideront.`);break}
    case 'auto':{S.autoVac=fd.get('on')==='on';ok(S.autoVac?'Validation automatique des congés payés activée.':'Validation automatique désactivée : les congés repassent par une validation.');break}
    case 'expense':{const cat=g('cat');let cents,km=null;if(cat==='KILOMETRAJE'){km=+g('km');if(!(km>0&&km<=2000&&Number.isInteger(km))){err('Nombre de kilomètres invalide.');break}cents=km*KM}
@@ -377,7 +393,7 @@ document.addEventListener('submit',ev=>{const f=ev.target;if(!f.dataset.f)return
      S.expenses.push({id:uid(),emp:u.id,date:d,cat,desc:g('desc'),cents,km,receipt:file?.name,status:'PENDING'});ok('Note de frais envoyée ('+eur(cents)+').');break}
    case 'review':{const k=f.dataset.k,okd=sub?.value==='ok',note=g('n');const item=(k==='leave'?S.leaves:k==='exp'?S.expenses:S.changes).find(x=>x.id===f.dataset.id);
      if(!okd&&!note){err('Indique le motif du refus.');break}item.status=okd?'APPROVED':'REJECTED';item.reviewer=u.id;item.note=note;
-     if(k==='chg'&&okd)S.emps[item.emp][item.field]=item.value;ok(okd?'Validé.':'Refusé, avec ta note.');break}
+     if(k==='chg'&&okd)S.emps[item.emp][item.field]=item.value;const sent=okd?(k==='leave'?tgAutoLeave(item):k==='exp'?tgAutoExpenses(item.emp):''):'';ok(okd?'Validé.'+sent:'Refusé, avec ta note.');break}
    case 'paid':{const m=g('m');S.expenses.filter(x=>x.emp===f.dataset.emp&&x.status==='APPROVED'&&!x.payroll).forEach(x=>x.payroll=m);ok(`Frais notés comme remboursés sur la paie de ${m}.`);break}
    case 'hol':{if(!g('d')||!g('n'))break;S.holidays=S.holidays.filter(h=>h.date!==g('d'));S.holidays.push({date:g('d'),name:g('n')});refreshPending();ok('Jour férié ajouté. Les demandes en attente sont recalculées.');break}
   }
